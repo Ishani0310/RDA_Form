@@ -35,6 +35,7 @@ import {
   AlertOctagon,
   RotateCcw,
   ExternalLink,
+  ArrowLeft,
 } from "lucide-react";
 import { DynamicFormRenderer } from "@/components/dynamic-form/DynamicFormRenderer";
 import { generateSubmissionHtml } from "@/lib/submission-html";
@@ -2708,67 +2709,69 @@ function SubmissionsContent() {
         </div>
       )}
 
-      {/* Edit Submission Modal (Public Form 1 Live Editor) */}
+      {/* Edit Submission View (Full Page Public Form 1 Live Editor) */}
       {subToEdit && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/75 backdrop-blur-xs overflow-hidden animate-fadeIn">
-          <div className="relative w-full max-w-6xl h-[95vh] bg-white rounded-2xl shadow-2xl border border-slate-300 flex flex-col my-auto overflow-hidden">
-            {/* Modal Header */}
-            <div className="px-5 py-3 border-b border-slate-200 flex items-center justify-between shrink-0 bg-white">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-800 shrink-0">
-                  <Pencil className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-                      Edit Official Submission: <span className="font-mono text-blue-900">{subToEdit.ref}</span>
-                    </h3>
-                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-blue-100 text-blue-900">
-                      {subToEdit.contractor || "Contractor"}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
-                      Public Form 1
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    Live Public Form 1 editor &bull; All changes save directly to the official contractor registry
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={`/register?ref=${encodeURIComponent(subToEdit.ref)}&admin=true`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 text-xs font-bold text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg flex items-center gap-1.5 transition-all shadow-2xs"
-                  title="Open Public Form 1 in full new browser tab"
-                >
-                  <span className="hidden sm:inline">Open in Tab</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSubToEdit(null);
-                    fetchSubmissions();
-                  }}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                  title="Close Form Editor"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+        <div className="fixed inset-0 z-50 w-screen h-screen bg-slate-100 flex flex-col overflow-hidden animate-fadeIn">
+          {/* Full Page Header Bar */}
+          <div className="w-full bg-[#0b1f3a] text-white px-4 sm:px-6 py-2.5 flex items-center justify-between shrink-0 shadow-md border-b border-white/10 z-20">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSubToEdit(null);
+                  fetchSubmissions();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition-all cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Submissions</span>
+              </button>
+              <div className="h-5 w-px bg-white/20 hidden sm:block" />
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <span className="font-extrabold text-sm sm:text-base text-white truncate">
+                  Edit Official Submission: <span className="font-mono text-amber-300">{subToEdit.ref}</span>
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-blue-950">
+                  {subToEdit.contractor || "Contractor"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-800 text-blue-100 border border-blue-700">
+                  Public Form 1
+                </span>
               </div>
             </div>
 
-            {/* Modal Body: Embedded Public Form 1 */}
-            <div className="flex-1 w-full bg-slate-50 relative overflow-hidden">
-              <iframe
-                src={`/register?ref=${encodeURIComponent(subToEdit.ref)}&admin=true&embed=true`}
-                className="w-full h-full border-0"
-                title={`Public Form 1 - ${subToEdit.ref}`}
-              />
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`/register?ref=${encodeURIComponent(subToEdit.ref)}&admin=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Open in separate tab"
+              >
+                <span className="hidden md:inline">Open in Tab</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubToEdit(null);
+                  fetchSubmissions();
+                }}
+                className="p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                title="Close and Return to Submissions"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
+          </div>
+
+          {/* Full Page Editor Body */}
+          <div className="flex-1 w-full h-full bg-slate-100 relative overflow-hidden">
+            <iframe
+              src={`/register?ref=${encodeURIComponent(subToEdit.ref)}&admin=true&embed=true`}
+              className="w-full h-full border-0"
+              title={`Edit Submission ${subToEdit.ref}`}
+            />
           </div>
         </div>
       )}

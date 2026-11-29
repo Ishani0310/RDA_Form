@@ -1544,8 +1544,11 @@ function RegisterForm() {
     }
   };
 
-  // Debounced Auto-Save on questionnaire changes
+  // Debounced Auto-Save on questionnaire changes (DISABLED on edit page per user requirements)
   useEffect(() => {
+    // Disable background auto-save on the edit page (admin mode) so changes only save when explicitly clicked
+    if (isAdminParam) return;
+
     if (isInitialLoadRef.current) {
       isInitialLoadRef.current = false;
       lastSavedJsonRef.current = JSON.stringify(formData);
@@ -2587,7 +2590,7 @@ function RegisterForm() {
   }
 
   return (
-    <div className={`w-full ${isEmbedParam ? "max-w-full my-2 px-2 sm:px-4" : "max-w-4xl mx-auto my-4 sm:my-8 lg:my-12 px-3 sm:px-4 lg:px-6"} space-y-4 sm:space-y-6 min-w-0`}>
+    <div className={`w-full ${isEmbedParam ? "max-w-5xl mx-auto py-4 px-3 sm:px-6" : "max-w-4xl mx-auto my-4 sm:my-8 lg:my-12 px-3 sm:px-4 lg:px-6"} space-y-4 sm:space-y-6 min-w-0`}>
       {/* Administrator Edit Mode Top Action Bar */}
       {isAdminParam && (
         <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg border border-blue-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn">
@@ -2606,19 +2609,12 @@ function RegisterForm() {
                 <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/10 text-blue-200 border border-white/20">
                   Status: {submissionStatus}
                 </span>
-                {autoSaveStatus === "saving" && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
-                    <RefreshCw className="w-3 h-3 animate-spin" /> Auto-saving...
-                  </span>
-                )}
-                {autoSaveStatus === "saved" && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
-                    <CheckCircle2 className="w-3 h-3" /> All changes saved
-                  </span>
-                )}
+                <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-400/30">
+                  Manual Save Only
+                </span>
               </div>
               <p className="text-xs text-blue-200 truncate">
-                Editing official record: <strong className="font-mono text-white">{currentReference || refFromUrl || "Filing"}</strong> &bull; All changes save directly to the official registry.
+                Editing official record: <strong className="font-mono text-white">{currentReference || refFromUrl || "Filing"}</strong> &bull; Changes will only be saved when you click &quot;Save Changes&quot;.
               </p>
             </div>
           </div>
