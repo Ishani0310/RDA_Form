@@ -766,13 +766,13 @@ function ConsultantRegistryContent() {
               <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-blue-900 font-bold uppercase text-[11px]">
                   <Users className="w-4 h-4" />
-                  <span>Nominated Representatives / Attendees</span>
+                  <span>Nominated Representative / Attendee</span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className={`grid grid-cols-1 ${selectedRecord.questionnaireData?.participant2?.fullName ? "sm:grid-cols-2" : ""} gap-4`}>
                   {/* Rep 1 */}
                   <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-1.5">
-                    <span className="text-[10px] font-bold text-blue-900 uppercase">Participant 1 (Lead)</span>
+                    <span className="text-[10px] font-bold text-blue-900 uppercase">Official Representative</span>
                     <div className="font-bold text-slate-900">
                       {selectedRecord.questionnaireData?.participant1?.fullName || "—"}
                     </div>
@@ -785,22 +785,22 @@ function ConsultantRegistryContent() {
                     </div>
                   </div>
 
-                  {/* Rep 2 */}
-                  <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase">Participant 2 (Optional)</span>
-                    <div className="font-bold text-slate-900">
-                      {selectedRecord.questionnaireData?.participant2?.fullName || "None nominated"}
-                    </div>
-                    <div className="text-slate-500">
-                      {selectedRecord.questionnaireData?.participant2?.designation || "—"}
-                    </div>
-                    {selectedRecord.questionnaireData?.participant2?.fullName && (
-                      <div className="text-slate-600 pt-1 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                        <span>{selectedRecord.questionnaireData?.participant2?.mobileNumber || "—"}</span>
-                        <span>{selectedRecord.questionnaireData?.participant2?.email || "—"}</span>
+                  {/* Rep 2 (if present) */}
+                  {selectedRecord.questionnaireData?.participant2?.fullName && (
+                    <div className="p-3 bg-white rounded-lg border border-slate-200 space-y-1.5">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase">Participant 2 (Optional)</span>
+                      <div className="font-bold text-slate-900">
+                        {selectedRecord.questionnaireData.participant2.fullName}
                       </div>
-                    )}
-                  </div>
+                      <div className="text-slate-500">
+                        {selectedRecord.questionnaireData.participant2.designation || "—"}
+                      </div>
+                      <div className="text-slate-600 pt-1 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                        <span>{selectedRecord.questionnaireData.participant2.mobileNumber || "—"}</span>
+                        <span>{selectedRecord.questionnaireData.participant2.email || "—"}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

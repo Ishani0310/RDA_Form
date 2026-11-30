@@ -63,18 +63,13 @@ export default function ConsultantRegistrationForm() {
   const [district, setDistrict] = useState<string>("");
   const [officeAddress, setOfficeAddress] = useState("");
 
-  // Section 3: Representative Details (Government Officer Style)
+  // Section 2: Representative Details
   const [rep1Name, setRep1Name] = useState("");
   const [rep1Designation, setRep1Designation] = useState("");
   const [rep1Mobile, setRep1Mobile] = useState("");
   const [rep1Email, setRep1Email] = useState("");
 
-  const [rep2Name, setRep2Name] = useState("");
-  const [rep2Designation, setRep2Designation] = useState("");
-  const [rep2Mobile, setRep2Mobile] = useState("");
-  const [rep2Email, setRep2Email] = useState("");
-
-  // Section 4: Specialization
+  // Section 3: Specialization
   const [selectedSpecialties, setSelectedSpecialties] = useState<string[]>([]);
   const [specialtyOther, setSpecialtyOther] = useState("");
   const [professionalBodies, setProfessionalBodies] = useState("");
@@ -163,11 +158,6 @@ export default function ConsultantRegistrationForm() {
       errs.rep1Email = "Please enter a valid email address.";
     }
 
-    // Participant 2 (Optional email check if provided)
-    if (rep2Email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rep2Email.trim())) {
-      errs.rep2Email = "Please enter a valid email address for participant 2.";
-    }
-
     // Specialization
     if (selectedSpecialties.length === 0) {
       errs.specialties = "Please select at least one area of consultancy expertise.";
@@ -243,16 +233,6 @@ export default function ConsultantRegistrationForm() {
             mobileNumber: rep1Mobile.trim(),
             email: rep1Email.trim().toLowerCase(),
           },
-          ...(rep2Name.trim()
-            ? {
-                participant2: {
-                  fullName: rep2Name.trim(),
-                  designation: rep2Designation.trim(),
-                  mobileNumber: rep2Mobile.trim(),
-                  email: rep2Email.trim().toLowerCase(),
-                },
-              }
-            : {}),
           areasOfSpecialty: selectedSpecialties,
           specialtyOther: selectedSpecialties.includes("Other") ? specialtyOther.trim() : "",
           professionalAffiliations: professionalBodies.trim(),
@@ -641,17 +621,15 @@ export default function ConsultantRegistrationForm() {
             </div>
 
             <div className="space-y-5 text-xs">
-              {/* Participant 1 (Required) */}
+              {/* Representative Details */}
               <div className="p-4 sm:p-5 bg-slate-50/80 border border-slate-200 rounded-xl space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold text-blue-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-full bg-blue-900 text-white inline-flex items-center justify-center text-[10px]">
-                      1
-                    </span>
-                    <span>Participant 1 — Lead Consultant / Representative (Required)</span>
+                    <Users className="w-4 h-4 text-blue-900" />
+                    <span>Consultant Representative / Attendee Details (Required)</span>
                   </span>
                   <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                    Primary Attendee
+                    Official Attendee
                   </span>
                 </div>
 
@@ -725,72 +703,6 @@ export default function ConsultantRegistrationForm() {
                     />
                     {fieldErrors.rep1Email && (
                       <p className="text-rose-600 text-[10px] mt-0.5">{fieldErrors.rep1Email}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Participant 2 (Optional) */}
-              <div className="p-4 sm:p-5 bg-slate-50/80 border border-slate-200 rounded-xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-full bg-slate-400 text-white inline-flex items-center justify-center text-[10px]">
-                      2
-                    </span>
-                    <span>Participant 2 — Additional Representative (Optional)</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-500 bg-slate-200/70 px-2 py-0.5 rounded">
-                    Optional
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Full Name</label>
-                    <input
-                      type="text"
-                      value={rep2Name}
-                      onChange={(e) => setRep2Name(e.target.value)}
-                      placeholder="Second attendee name"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Designation</label>
-                    <input
-                      type="text"
-                      value={rep2Designation}
-                      onChange={(e) => setRep2Designation(e.target.value)}
-                      placeholder="e.g. Senior Highway Engineer"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Mobile Number</label>
-                    <input
-                      type="tel"
-                      value={rep2Mobile}
-                      onChange={(e) => setRep2Mobile(e.target.value)}
-                      placeholder="e.g. 0719876543"
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 text-xs"
-                    />
-                  </div>
-
-                  <div id="field-rep2Email">
-                    <label className="block font-semibold text-slate-700 mb-1">Email Address</label>
-                    <input
-                      type="email"
-                      value={rep2Email}
-                      onChange={(e) => setRep2Email(e.target.value)}
-                      placeholder="e.g. attendee2@example.com"
-                      className={`w-full px-3 py-2 rounded-lg border bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900/20 text-xs ${
-                        fieldErrors.rep2Email ? "border-rose-500 bg-rose-50/20" : "border-slate-200"
-                      }`}
-                    />
-                    {fieldErrors.rep2Email && (
-                      <p className="text-rose-600 text-[10px] mt-0.5">{fieldErrors.rep2Email}</p>
                     )}
                   </div>
                 </div>
