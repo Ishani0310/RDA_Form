@@ -28,6 +28,7 @@ import {
   Info,
   ChevronDown,
   ChevronUp,
+  Copy,
 } from "lucide-react";
 
 const CONSULTANCY_DOMAINS = [
@@ -49,6 +50,7 @@ export default function ConsultantRegistrationForm() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
   const [showWorkshopInfo, setShowWorkshopInfo] = useState(false);
 
   // Form State
@@ -248,12 +250,8 @@ export default function ConsultantRegistrationForm() {
 
       const generatedRef = data.submissionReference || data.reference || "Consultant-Registered";
       setSubmittedRef(generatedRef);
-
-      // Redirect immediately to the separate Consultant Registry page as requested:
-      // "after submit form need to go that separate page."
-      setTimeout(() => {
-        router.push(`/consultants?submitted=true&ref=${encodeURIComponent(generatedRef)}`);
-      }, 1200);
+      // Stay on the public confirmation receipt page with full reference, print, copy and download options.
+      // Do NOT redirect external public consultants to the internal admin portal.
     } catch (err: any) {
       console.error("Submission failed:", err);
       setErrorMsg(err.message || "An unexpected error occurred during submission. Please try again.");
@@ -262,51 +260,109 @@ export default function ConsultantRegistrationForm() {
     }
   };
 
-  // If successfully submitted and waiting for redirection
+  // If successfully submitted - show official public confirmation receipt
   if (submittedRef) {
     return (
-      <div className="min-h-screen bg-slate-50 py-12 px-4 flex items-center justify-center">
-        <div className="max-w-md w-full bg-white rounded-2xl shadow-xl border border-emerald-200 p-8 text-center space-y-5 animate-in fade-in zoom-in-95 duration-300">
-          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto shadow-inner">
+      <div className="min-h-screen bg-slate-50 py-10 px-4 flex items-center justify-center">
+        <div className="max-w-xl w-full bg-white rounded-3xl shadow-xl border border-slate-200 p-6 sm:p-8 text-center space-y-6 animate-in fade-in zoom-in-95 duration-300">
+          <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-2xl flex items-center justify-center mx-auto shadow-inner">
             <CheckCircle2 className="w-10 h-10" />
           </div>
-          <div>
-            <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-800 text-xs font-bold rounded-full mb-2 border border-emerald-200">
-              FORM 03 • REGISTRATION SUCCESSFUL
+
+          <div className="space-y-1">
+            <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-800 text-[11px] font-bold rounded-full mb-1 border border-emerald-200 uppercase tracking-wider">
+              FORM 03 &bull; REGISTRATION RECORDED SUCCESSFULLY
             </span>
-            <h2 className="text-xl font-bold text-slate-900">Registration Complete</h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Your official consultant registration has been recorded in the Road Development Authority system.
+            <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              Consultant Registration Complete
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+              Your questionnaire data has been officially filed in the Road Development Authority repository for the Early Market Engagement Workshop.
             </p>
           </div>
 
-          <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 text-left space-y-1.5">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-              Official Reference Number
+          {/* Official Reference Box */}
+          <div className="p-4 sm:p-5 bg-slate-50 rounded-2xl border border-slate-200 text-left space-y-2.5">
+            <div className="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider flex items-center justify-between">
+              <span>Official Submission Reference</span>
+              <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                <ShieldCheck className="w-3.5 h-3.5" /> Verified Government Filing
+              </span>
             </div>
-            <div className="font-mono text-base font-bold text-blue-950 flex items-center justify-between">
+            <div className="font-mono text-lg sm:text-xl font-black text-blue-950 bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between select-all">
               <span>{submittedRef}</span>
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof navigator !== "undefined" && navigator.clipboard) {
+                    navigator.clipboard.writeText(submittedRef);
+                    setCopiedRef(true);
+                    setTimeout(() => setCopiedRef(false), 2500);
+                  }
+                }}
+                className="p-1.5 text-slate-500 hover:text-blue-950 rounded-lg hover:bg-slate-100 transition-colors"
+                title="Copy Reference"
+              >
+                {copiedRef ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+              </button>
             </div>
-            <div className="text-[11px] text-slate-500">
-              Firm: <strong className="text-slate-800">{organizationName}</strong>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs text-slate-600 border-t border-slate-200/80">
+              <div>
+                <span className="text-slate-400 block text-[10.5px]">Consultancy Entity</span>
+                <span className="font-bold text-slate-800">{organizationName || "Consultancy Firm"}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block text-[10.5px]">Workshop Attendance</span>
+                <span className="font-bold text-slate-800">{willParticipate === "Yes" ? "Attending (07 Dec 2026)" : "Not Attending"}</span>
+              </div>
             </div>
           </div>
 
-          <div className="text-xs text-slate-500 flex items-center justify-center gap-2">
-            <div className="w-3.5 h-3.5 border-2 border-blue-900 border-t-transparent rounded-full animate-spin" />
-            <span>Redirecting to Consultant Registry...</span>
-          </div>
-
-          <div className="pt-2">
-            <Link
-              href={`/consultants?submitted=true&ref=${encodeURIComponent(submittedRef)}`}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-950 text-white rounded-xl text-xs font-bold hover:bg-blue-900 transition-colors shadow-sm"
+          {/* Action buttons */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-50 shadow-xs transition-all inline-flex items-center justify-center gap-2"
             >
-              <span>Go to Consultant Registry Now</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+              <Printer className="w-4 h-4 text-slate-600" />
+              <span>Print Official Receipt</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSubmittedRef(null);
+                setOrganizationName("");
+                setContactNumber("");
+                setEmail("");
+                setWillParticipate("Yes");
+                setRep1Name("");
+                setRep1Designation("");
+                setRep1Mobile("");
+                setRep1Email("");
+                setSelectedSpecialties([]);
+                setSpecialtyOther("");
+                setProfessionalBodies("");
+                setMatters([""]);
+                setDeclarantName("");
+                setDeclarantDesignation("");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-blue-950 hover:bg-blue-900 rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-2"
+            >
+              <Plus className="w-4 h-4 text-amber-400" />
+              <span>Submit Another Registration</span>
+            </button>
           </div>
+
+          <p className="text-[11px] text-slate-400">
+            For inquiries regarding your registration: <span className="font-semibold text-slate-600">icdprda@gmail.com</span>
+          </p>
         </div>
       </div>
     );
