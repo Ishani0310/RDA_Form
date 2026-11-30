@@ -25,11 +25,6 @@ import {
   Lock,
   ArrowRight,
 } from "lucide-react";
-import {
-  SRI_LANKA_PROVINCES,
-  PROVINCE_DISTRICT_MAP,
-  SriLankaProvince,
-} from "@/lib/questionnaire-types";
 
 type Language = "en" | "si" | "ta";
 
@@ -59,9 +54,6 @@ export default function ConsultantRegistrationForm() {
   const [contactNumber, setContactNumber] = useState("");
   const [email, setEmail] = useState("");
   const [willParticipate, setWillParticipate] = useState<"Yes" | "No">("Yes");
-  const [province, setProvince] = useState<string>("");
-  const [district, setDistrict] = useState<string>("");
-  const [officeAddress, setOfficeAddress] = useState("");
 
   // Section 2: Representative Details
   const [rep1Name, setRep1Name] = useState("");
@@ -84,10 +76,6 @@ export default function ConsultantRegistrationForm() {
 
   // Field validation error markers
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const availableDistricts = province && PROVINCE_DISTRICT_MAP[province as SriLankaProvince]
-    ? PROVINCE_DISTRICT_MAP[province as SriLankaProvince]
-    : [];
 
   const handleSpecialtyToggle = (domain: string) => {
     setSelectedSpecialties((prev) =>
@@ -132,14 +120,6 @@ export default function ConsultantRegistrationForm() {
       errs.email = "Official email address is required.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errs.email = "Please enter a valid email address.";
-    }
-
-    if (!province) {
-      errs.province = "Please select your province.";
-    }
-
-    if (!district) {
-      errs.district = "Please select your district.";
     }
 
     // Participant 1 (Required)
@@ -209,8 +189,8 @@ export default function ConsultantRegistrationForm() {
         formId: "RDA-CONSULTANT-Q",
         formSlug: "consultant",
         businessName: organizationName.trim(),
-        province,
-        district,
+        province: "Western Province",
+        district: "",
         participantCategory: "Consultant",
         contactOfficer: {
           name: rep1Name.trim(),
@@ -223,9 +203,9 @@ export default function ConsultantRegistrationForm() {
           contactNumber: contactNumber.trim(),
           email: email.trim().toLowerCase(),
           willParticipate,
-          province,
-          district,
-          officeAddress: officeAddress.trim(),
+          province: "",
+          district: "",
+          officeAddress: "",
           participantCategory: "Consultant",
           participant1: {
             fullName: rep1Name.trim(),
@@ -532,73 +512,6 @@ export default function ConsultantRegistrationForm() {
                     <span>No, Non-Attendee</span>
                   </label>
                 </div>
-              </div>
-
-              {/* Province & District */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div id="field-province">
-                  <label className="block font-semibold text-slate-800 mb-1">
-                    Province <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={province}
-                    onChange={(e) => {
-                      setProvince(e.target.value);
-                      setDistrict("");
-                    }}
-                    className={`w-full px-3 py-2.5 rounded-xl border bg-slate-50/50 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20 transition-all ${
-                      fieldErrors.province ? "border-rose-500 bg-rose-50/30" : "border-slate-200"
-                    }`}
-                  >
-                    <option value="">— Select Province —</option>
-                    {SRI_LANKA_PROVINCES.map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.province && (
-                    <p className="text-rose-600 text-[11px] mt-1 font-medium">{fieldErrors.province}</p>
-                  )}
-                </div>
-
-                <div id="field-district">
-                  <label className="block font-semibold text-slate-800 mb-1">
-                    District <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
-                    disabled={!province}
-                    className={`w-full px-3 py-2.5 rounded-xl border bg-slate-50/50 text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20 transition-all ${
-                      fieldErrors.district ? "border-rose-500 bg-rose-50/30" : "border-slate-200"
-                    } ${!province ? "opacity-60 cursor-not-allowed" : ""}`}
-                  >
-                    <option value="">— Select District —</option>
-                    {availableDistricts.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.district && (
-                    <p className="text-rose-600 text-[11px] mt-1 font-medium">{fieldErrors.district}</p>
-                  )}
-                </div>
-              </div>
-
-              {/* Office Address */}
-              <div>
-                <label className="block font-semibold text-slate-800 mb-1">
-                  Office / Postal Address (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={officeAddress}
-                  onChange={(e) => setOfficeAddress(e.target.value)}
-                  placeholder="e.g. No. 45, Galle Road, Colombo 03"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20 transition-all"
-                />
               </div>
             </div>
           </div>
