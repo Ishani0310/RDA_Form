@@ -2809,32 +2809,32 @@ function RegisterForm() {
           </div>
 
           {/* Tablet & Desktop Layout (>= sm / >= 640px) */}
-          <div className="hidden sm:flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-7 h-7 rounded-lg bg-blue-100/70 text-blue-900 flex items-center justify-center shrink-0">
+          <div className="hidden sm:flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-blue-100/70 text-blue-900 flex items-center justify-center shrink-0">
                 <Info className="w-4 h-4 text-blue-900" />
               </div>
               <div className="min-w-0">
-                <span className="font-bold text-slate-900 block text-sm leading-snug">
+                <span className="font-bold text-slate-900 block text-sm leading-tight whitespace-nowrap">
                   About the Workshop &amp; Registration Instructions
                 </span>
-                <div className="flex items-center gap-2 text-[11px] text-slate-600 mt-0.5">
-                  <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
-                    <Calendar className="w-3 h-3 text-blue-900 shrink-0" />
+                <div className="flex items-center gap-2.5 text-xs text-slate-600 mt-1 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                    <Calendar className="w-3.5 h-3.5 text-blue-900 shrink-0" />
                     <span>07 Dec 2026</span>
                     <span className="font-normal text-slate-500">(8.30 AM)</span>
                   </span>
                   <span className="text-slate-300">&bull;</span>
-                  <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
-                    <MapPin className="w-3 h-3 text-emerald-700 shrink-0" />
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                     <span>Waters Edge (The Pavilion), Battaramulla</span>
                   </span>
                 </div>
               </div>
             </div>
-            <div className="shrink-0 flex items-center gap-2.5 text-[11px] text-slate-500">
-              <span className="inline-flex items-center gap-1 font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/80 shadow-2xs">
-                <Clock className="w-3 h-3 text-rose-600 shrink-0" />
+            <div className="shrink-0 flex items-center gap-3 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5 font-bold text-rose-700 bg-rose-50 px-3 py-1 rounded-lg border border-rose-200/80 shadow-2xs whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                 <span>Deadline: 03 Dec 2026 (Before 11.00 PM)</span>
               </span>
               <div className="flex items-center gap-1">
