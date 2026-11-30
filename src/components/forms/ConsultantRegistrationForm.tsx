@@ -122,7 +122,13 @@ export default function ConsultantRegistrationForm() {
       errs.email = "Please enter a valid email address.";
     }
 
-    // Participant 1 (Required)
+    // If selecting "No" (Non-Attendee), no additional fields are required. Just submit!
+    if (willParticipate === "No") {
+      setFieldErrors(errs);
+      return Object.keys(errs).length === 0;
+    }
+
+    // Participant 1 (Required only if attending)
     if (!rep1Name.trim()) {
       errs.rep1Name = "Lead consultant / attendee name is required.";
     }
@@ -193,10 +199,10 @@ export default function ConsultantRegistrationForm() {
         district: "",
         participantCategory: "Consultant",
         contactOfficer: {
-          name: rep1Name.trim(),
-          designation: rep1Designation.trim(),
-          phone: rep1Mobile.trim(),
-          email: rep1Email.trim().toLowerCase(),
+          name: rep1Name.trim() || organizationName.trim(),
+          designation: rep1Designation.trim() || "Consultant",
+          phone: rep1Mobile.trim() || contactNumber.trim(),
+          email: rep1Email.trim().toLowerCase() || email.trim().toLowerCase(),
         },
         questionnaireData: {
           organizationName: organizationName.trim(),
@@ -208,18 +214,18 @@ export default function ConsultantRegistrationForm() {
           officeAddress: "",
           participantCategory: "Consultant",
           participant1: {
-            fullName: rep1Name.trim(),
-            designation: rep1Designation.trim(),
-            mobileNumber: rep1Mobile.trim(),
-            email: rep1Email.trim().toLowerCase(),
+            fullName: rep1Name.trim() || organizationName.trim(),
+            designation: rep1Designation.trim() || "Consultant",
+            mobileNumber: rep1Mobile.trim() || contactNumber.trim(),
+            email: rep1Email.trim().toLowerCase() || email.trim().toLowerCase(),
           },
           areasOfSpecialty: selectedSpecialties,
           specialtyOther: selectedSpecialties.includes("Other") ? specialtyOther.trim() : "",
           professionalAffiliations: professionalBodies.trim(),
           mattersForDiscussionList: filteredMatters,
           declaration: {
-            declarantName: declarantName.trim(),
-            declarantDesignation: declarantDesignation.trim(),
+            declarantName: declarantName.trim() || organizationName.trim(),
+            declarantDesignation: declarantDesignation.trim() || "Authorized Signatory",
             declaredAgreed: true,
             declaredAt: new Date().toISOString(),
           },
@@ -517,10 +523,57 @@ export default function ConsultantRegistrationForm() {
           </div>
 
           {/* ========================================================= */}
-          {/* SECTION 2: CONSULTANT PARTICIPANT DETAILS */}
-          {/* (Exact layout & clean styling of Government Officer Section 3A) */}
+          {/* NON-ATTENDANCE QUICK SUBMIT */}
           {/* ========================================================= */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
+          {willParticipate === "No" && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-4">
+              <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                <div className="text-xs font-bold text-slate-800 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>Non-Attendance Recorded</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  You have indicated that your practice will not participate in the workshop on 07 December 2026.
+                  No additional attendee details or specialization forms are required.
+                  Click below to directly submit your record to the RDA Consultant Registry.
+                </p>
+              </div>
+
+              <div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-950 text-white rounded-xl font-bold text-sm shadow-md hover:shadow-lg hover:from-blue-900 hover:to-blue-900 transition-all flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {submitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span>Filing Consultant Registration...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Submit Registration Now</span>
+                    </>
+                  )}
+                </button>
+                <p className="text-[11px] text-slate-500 mt-2">
+                  Your official registration reference number will be generated immediately, and you will be directed to the Consultant Registry.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================= */}
+          {/* REMAINING SECTIONS: ONLY IF ATTENDING (willParticipate === "Yes") */}
+          {/* ========================================================= */}
+          {willParticipate === "Yes" && (
+            <>
+              {/* ========================================================= */}
+              {/* SECTION 2: CONSULTANT PARTICIPANT DETAILS */}
+              {/* (Exact layout & clean styling of Government Officer Section 3A) */}
+              {/* ========================================================= */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
               <Users className="w-5 h-5 text-blue-900" />
               <div>
@@ -877,7 +930,9 @@ export default function ConsultantRegistrationForm() {
               </div>
             </div>
           </div>
-        </form>
+        </>
+      )}
+    </form>
 
         {/* Footer */}
         <footer className="text-center text-xs text-slate-500 py-6 border-t border-slate-200 space-y-1">
