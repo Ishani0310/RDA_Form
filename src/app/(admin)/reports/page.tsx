@@ -269,7 +269,16 @@ export default function ReportsHubPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Financial Analysis by CIDA Grade Feature Button */}
+            <Link
+              href="/reports/financial-analysis"
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-blue-950 font-black rounded-xl text-xs shadow-sm transition-all"
+            >
+              <TrendingUp className="w-4 h-4 text-blue-950" />
+              <span>Financial &amp; CIDA Analysis</span>
+            </Link>
+
             <button
               onClick={fetchRecords}
               disabled={loading}

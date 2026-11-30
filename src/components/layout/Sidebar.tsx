@@ -11,6 +11,7 @@ import {
   Briefcase,
   QrCode,
   BarChart3,
+  TrendingUp,
   Users2,
   Settings,
   FormInput,
@@ -73,6 +74,12 @@ export const navItems = [
     href: "/reports",
     icon: BarChart3,
     badge: null,
+  },
+  {
+    name: "Financial Analysis",
+    href: "/reports/financial-analysis",
+    icon: TrendingUp,
+    badge: "New",
   },
   {
     name: "User Management",
