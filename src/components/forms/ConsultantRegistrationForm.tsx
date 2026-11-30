@@ -624,41 +624,7 @@ export default function ConsultantRegistrationForm() {
           </div>
 
           {/* ========================================================= */}
-          {/* SECTION 2: PARTICIPANT CATEGORY */}
-          {/* ========================================================= */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-4">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Briefcase className="w-5 h-5 text-blue-900" />
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  Section 2: Participant Category
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Pre-configured for Form 03: Consultant / Advisory Specialist Registration.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-xl flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-900 text-white flex items-center justify-center font-bold shadow-sm">
-                  <Briefcase className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-xs font-bold text-blue-950">Consultant (Form 3)</div>
-                  <div className="text-[11px] text-slate-600">
-                    Consulting Engineering Firm, Independent Specialist, or Advisory Body
-                  </div>
-                </div>
-              </div>
-              <span className="px-3 py-1 bg-blue-900 text-white text-[11px] font-bold rounded-lg uppercase tracking-wider">
-                Active Category
-              </span>
-            </div>
-          </div>
-
-          {/* ========================================================= */}
-          {/* SECTION 3: CONSULTANT PARTICIPANT DETAILS */}
+          {/* SECTION 2: CONSULTANT PARTICIPANT DETAILS */}
           {/* (Exact layout & clean styling of Government Officer Section 3A) */}
           {/* ========================================================= */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
@@ -666,7 +632,7 @@ export default function ConsultantRegistrationForm() {
               <Users className="w-5 h-5 text-blue-900" />
               <div>
                 <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  Section 3: Consultant Participant Details
+                  Section 2: Consultant Participant Details
                 </h2>
                 <p className="text-[11px] text-slate-500">
                   Nominate official attendees representing the consultancy firm at the workshop.
@@ -833,14 +799,14 @@ export default function ConsultantRegistrationForm() {
           </div>
 
           {/* ========================================================= */}
-          {/* SECTION 4: AREAS OF CONSULTANCY SPECIALIZATION */}
+          {/* SECTION 3: AREAS OF CONSULTANCY SPECIALIZATION */}
           {/* ========================================================= */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
               <Award className="w-5 h-5 text-blue-900" />
               <div>
                 <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  Section 4: Areas of Consultancy & Expertise
+                  Section 3: Areas of Consultancy & Expertise
                 </h2>
                 <p className="text-[11px] text-slate-500">
                   Select the key professional services offered by your practice for road & infrastructure projects.
@@ -917,14 +883,14 @@ export default function ConsultantRegistrationForm() {
           </div>
 
           {/* ========================================================= */}
-          {/* SECTION 5: MATTERS FOR DISCUSSION */}
+          {/* SECTION 4: MATTERS FOR DISCUSSION */}
           {/* ========================================================= */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
               <FileText className="w-5 h-5 text-blue-900" />
               <div>
                 <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  Section 5: Matters for Discussion
+                  Section 4: Matters for Discussion
                 </h2>
                 <p className="text-[11px] text-slate-500">
                   Topics, technical considerations, or procurement queries you wish to discuss during the workshop.
@@ -979,14 +945,14 @@ export default function ConsultantRegistrationForm() {
           </div>
 
           {/* ========================================================= */}
-          {/* SECTION 6: DECLARATION & SUBMISSION */}
+          {/* SECTION 5: DECLARATION & SUBMISSION */}
           {/* ========================================================= */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
               <ShieldCheck className="w-5 h-5 text-blue-900" />
               <div>
                 <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  Section 6: Declaration & Submission
+                  Section 5: Declaration & Submission
                 </h2>
                 <p className="text-[11px] text-slate-500">
                   Confirmation of information accuracy by the authorized signatory.
