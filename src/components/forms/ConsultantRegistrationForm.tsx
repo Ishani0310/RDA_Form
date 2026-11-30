@@ -22,11 +22,10 @@ import {
   Award,
   FileText,
   Calendar,
+  Clock,
   Lock,
   ArrowRight,
 } from "lucide-react";
-
-type Language = "en" | "si" | "ta";
 
 const CONSULTANCY_DOMAINS = [
   "Highway & Geometric Design",
@@ -44,7 +43,6 @@ const CONSULTANCY_DOMAINS = [
 
 export default function ConsultantRegistrationForm() {
   const router = useRouter();
-  const [lang, setLang] = useState<Language>("en");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
@@ -314,73 +312,100 @@ export default function ConsultantRegistrationForm() {
     <div className="min-h-screen bg-slate-50 py-6 sm:py-10 px-3 sm:px-6 font-sans antialiased text-slate-800">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* ========================================================= */}
-        {/* TOP GOVERNMENT HEADER (Matching Government Officer Form) */}
+        {/* TOP GOVERNMENT HEADER WITH OFFICIAL LOGOS & WORKSHOP DETAILS */}
         {/* ========================================================= */}
         <header className="bg-gradient-to-r from-blue-950 via-slate-900 to-blue-900 text-white rounded-2xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
           <div className="absolute right-0 top-0 bottom-0 opacity-10 pointer-events-none flex items-center pr-6">
             <Briefcase className="w-64 h-64 text-white" />
           </div>
 
-          <div className="relative z-10 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[11px] font-bold tracking-widest uppercase">
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
-                <span>FORM 03 • Democratic Socialist Republic of Sri Lanka</span>
+          <div className="relative z-10 space-y-4">
+            {/* Top row: Official Logos & Form 03 Badge */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+              {/* 3 Official Logos: Ministry, RDA, ICDP */}
+              <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+                <div className="bg-white rounded-xl p-1.5 sm:p-2 shadow-md border border-white/20 shrink-0">
+                  <img
+                    src="/ministry-logo.png"
+                    alt="Ministry of Transport, Highways and Urban Development"
+                    className="h-9 sm:h-11 w-auto object-contain"
+                  />
+                </div>
+                <div className="bg-white rounded-xl p-1.5 sm:p-2 shadow-md border border-white/20 shrink-0">
+                  <img
+                    src="/rda-logo.png"
+                    alt="Road Development Authority Sri Lanka"
+                    className="h-9 sm:h-11 w-auto object-contain"
+                  />
+                </div>
+                <div className="bg-white rounded-xl p-1.5 sm:p-2 shadow-md border border-white/20 shrink-0">
+                  <img
+                    src="/icdp-logo.jpg"
+                    alt="Inclusive Connectivity and Development Project (ICDP)"
+                    className="h-9 sm:h-11 w-auto object-contain rounded"
+                  />
+                </div>
               </div>
 
-              {/* Language Selector */}
-              <div className="flex items-center gap-1 bg-white/10 rounded-lg p-1 text-[11px] font-bold border border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setLang("en")}
-                  className={`px-2.5 py-1 rounded ${lang === "en" ? "bg-amber-400 text-blue-950 shadow-sm" : "text-white/80 hover:text-white"}`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang("si")}
-                  className={`px-2.5 py-1 rounded ${lang === "si" ? "bg-amber-400 text-blue-950 shadow-sm" : "text-white/80 hover:text-white"}`}
-                >
-                  සිංහල
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLang("ta")}
-                  className={`px-2.5 py-1 rounded ${lang === "ta" ? "bg-amber-400 text-blue-950 shadow-sm" : "text-white/80 hover:text-white"}`}
-                >
-                  தமிழ்
-                </button>
+              {/* Form 03 Badge */}
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[11px] font-bold tracking-widest uppercase shadow-xs">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                  <span>FORM 03 • CONSULTANT REGISTRATION</span>
+                </span>
               </div>
             </div>
 
-            <div>
-              <div className="text-amber-400 text-xs font-semibold tracking-wider uppercase">
-                Road Development Authority (RDA) • Ministry of Transport & Highways
+            {/* Institutional Hierarchy & Title */}
+            <div className="space-y-1">
+              <div className="text-amber-400 text-xs font-bold tracking-wider uppercase">
+                Government of Sri Lanka • Democratic Socialist Republic of Sri Lanka
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white mt-1">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                 Inclusive Connectivity and Development Project (ICDP)
               </h1>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed">
-                Early Market Engagement Workshop — Consultant & Advisory Specialist Registration (Form 03).
-                Tailored for consulting engineering firms, individual design specialists, and technical advisors.
+              <div className="text-xs text-blue-200 font-semibold leading-relaxed">
+                Organized by Inclusive Connectivity and Development Project (ICDP), Road Development Authority (RDA) &bull; Ministry of Transport, Highways and Urban Development
+              </div>
+              <p className="text-slate-300 text-xs sm:text-sm pt-1 leading-relaxed max-w-3xl">
+                Early Market Engagement Workshop — Consultant &amp; Advisory Specialist Registration Questionnaire (Form 03).
+                Tailored for consulting engineering firms, independent design specialists, and technical advisors.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2 text-[11px] text-slate-300">
-              <div className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-amber-400" />
-                <span>Workshop Date: <strong>07 December 2026</strong></span>
+            {/* Key Event Details: Workshop Date & Time, Venue, and Registration Deadline */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              {/* Workshop Date & Time */}
+              <div className="p-3 bg-white/10 backdrop-blur-xs rounded-xl border border-white/10 flex items-start gap-2.5">
+                <Calendar className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] text-slate-300 uppercase tracking-wider font-semibold">
+                    Workshop Date &amp; Time
+                  </div>
+                  <div className="text-xs font-bold text-white mt-0.5">07 December 2026 (8.30 AM)</div>
+                </div>
               </div>
-              <span>•</span>
-              <div className="flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                <span>Venue: Colombo, Sri Lanka</span>
+
+              {/* Venue */}
+              <div className="p-3 bg-white/10 backdrop-blur-xs rounded-xl border border-white/10 flex items-start gap-2.5">
+                <MapPin className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] text-slate-300 uppercase tracking-wider font-semibold">
+                    Workshop Venue
+                  </div>
+                  <div className="text-xs font-bold text-white mt-0.5">Waters Edge (The Pavilion), Battaramulla</div>
+                </div>
               </div>
-              <span>•</span>
-              <div className="flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Secure Official Filing</span>
+
+              {/* Registration Deadline */}
+              <div className="p-3 bg-rose-500/20 backdrop-blur-xs rounded-xl border border-rose-400/40 flex items-start gap-2.5 shadow-xs">
+                <Clock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-[10px] text-rose-300 uppercase tracking-wider font-bold">
+                    Registration Deadline
+                  </div>
+                  <div className="text-xs font-extrabold text-white mt-0.5">03 December 2026 (Before 11.00 PM)</div>
+                </div>
               </div>
             </div>
           </div>
