@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Download,
   FileDown,
+  Trash2,
 } from "lucide-react";
 import {
   generateSingleSupplierPdfHtml,
@@ -73,6 +74,8 @@ export default function SupplierSubmissionsPage() {
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedRecord, setSelectedRecord] = useState<SupplierSubmissionRecord | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<SupplierSubmissionRecord | null>(null);
+  const [deleting, setDeleting] = useState<boolean>(false);
 
   // Fetch only supplier form submissions
   const fetchRecords = useCallback(async () => {
@@ -207,6 +210,31 @@ export default function SupplierSubmissionsPage() {
     }
     const html = generateAllSuppliersPdfHtml(filteredRecords);
     openPdfWindow(html, "RDA_All_Suppliers_Directory");
+  };
+
+  // Delete supplier submission record
+  const confirmDelete = async () => {
+    if (!deleteCandidate) return;
+    setDeleting(true);
+
+    try {
+      const res = await fetch(`/api/submissions?id=${encodeURIComponent(deleteCandidate.id)}`, {
+        method: "DELETE",
+      });
+
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to delete supplier record");
+      }
+
+      setSubmissions((prev) => prev.filter((r) => r.id !== deleteCandidate.id));
+      if (selectedRecord?.id === deleteCandidate.id) setSelectedRecord(null);
+      setDeleteCandidate(null);
+    } catch (err: any) {
+      alert(err.message || "Could not delete record.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -441,7 +469,7 @@ export default function SupplierSubmissionsPage() {
                         </span>
                       </td>
                       <td className="p-3.5 text-right whitespace-nowrap print:hidden">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleDownloadSingleSupplierPdf(s)}
@@ -454,10 +482,19 @@ export default function SupplierSubmissionsPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedRecord(s)}
-                            className="inline-flex items-center gap-1 text-slate-700 hover:text-purple-900 font-semibold text-xs hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:text-purple-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+                            title="Inspect Supplier Details"
                           >
                             <span>View</span>
                             <ExternalLink className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteCandidate(s)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Delete Supplier Record"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
@@ -641,30 +678,90 @@ export default function SupplierSubmissionsPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 flex-wrap">
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
               <button
                 type="button"
-                onClick={() => handleDownloadSingleSupplierPdf(selectedRecord)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-purple-700 hover:bg-purple-800 rounded-xl transition-all shadow-xs"
-                title="Download full official supplier form as PDF"
+                onClick={() => setDeleteCandidate(selectedRecord)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all"
+                title="Delete this supplier record"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download Form (PDF)</span>
+                <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                <span>Delete Record</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSingleSupplierPdf(selectedRecord)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-purple-700 hover:bg-purple-800 rounded-xl transition-all shadow-xs"
+                  title="Download full official supplier form as PDF"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Form (PDF)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Receipt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRecord(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteCandidate && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+
+            <div className="text-center space-y-1">
+              <h3 className="text-base font-bold text-slate-900">Delete Supplier Record?</h3>
+              <p className="text-xs text-slate-500">
+                Are you sure you want to delete the registration for{" "}
+                <strong className="text-slate-800">
+                  {deleteCandidate.contractor || deleteCandidate.questionnaireData?.organizationName}
+                </strong>{" "}
+                (<span className="font-mono">{deleteCandidate.ref}</span>)? This action cannot be undone.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteCandidate(null)}
+                disabled={deleting}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors"
+              >
+                Cancel
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
+                onClick={confirmDelete}
+                disabled={deleting}
+                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
               >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Official Receipt</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedRecord(null)}
-                className="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all"
-              >
-                Close
+                {deleting ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <span>Yes, Delete</span>
+                )}
               </button>
             </div>
           </div>
