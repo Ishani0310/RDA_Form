@@ -163,8 +163,6 @@ export default function FinancialAnalyticsPage() {
       "Company Name",
       "Filing Reference",
       "CIDA Grade",
-      "Province",
-      "District",
       `Revenue (${selectedYear})`,
       `Profit Before Tax (${selectedYear})`,
       `Total Assets (${selectedYear})`,
@@ -177,8 +175,6 @@ export default function FinancialAnalyticsPage() {
       c.companyName,
       c.reference,
       c.cidaGrade,
-      c.province,
-      c.district,
       c.latestRevenue,
       c.latestProfit,
       c.latestAssets,
@@ -485,7 +481,7 @@ export default function FinancialAnalyticsPage() {
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search company, grade, province..."
+                placeholder="Search company, CIDA grade, reference..."
                 className="w-full pl-8.5 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-900"
               />
             </div>
@@ -499,7 +495,6 @@ export default function FinancialAnalyticsPage() {
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10.5px]">
                 <th className="py-3 px-3.5">Company Name &bull; Reference</th>
                 <th className="py-3 px-3">CIDA Grade</th>
-                <th className="py-3 px-3">Province</th>
                 <th className="py-3 px-3 text-right">FY {selectedYear} Revenue</th>
                 <th className="py-3 px-3 text-right">Profit Before Tax</th>
                 <th className="py-3 px-3 text-right">Total Assets</th>
@@ -528,7 +523,6 @@ export default function FinancialAnalyticsPage() {
                           {c.cidaGrade}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-slate-600 text-xs">{c.province}</td>
                       <td className="py-3 px-3 text-right font-black text-blue-950">
                         {formatLKR(c.latestRevenue)}
                       </td>
@@ -561,15 +555,14 @@ export default function FinancialAnalyticsPage() {
                     {/* Expanded 5-Year Deep Breakdown Row */}
                     {isExpanded && (
                       <tr className="bg-slate-50/90 border-y border-slate-200">
-                        <td colSpan={9} className="p-4 space-y-3">
+                        <td colSpan={8} className="p-4 space-y-3">
                           <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                             <span className="font-bold text-xs text-slate-800 flex items-center gap-2">
                               <BarChart3 className="w-4 h-4 text-blue-900" />
                               5-Year Audited Financial History &bull; {c.companyName}
                             </span>
                             <span className="text-[11px] text-slate-500">
-                              District: <strong className="text-slate-700">{c.district}</strong> &bull; Attendance:{" "}
-                              <strong className="text-slate-700">{c.attendance}</strong>
+                              Attendance: <strong className="text-slate-700">{c.attendance}</strong>
                             </span>
                           </div>
 
@@ -634,7 +627,7 @@ export default function FinancialAnalyticsPage() {
 
               {companies.length === 0 && !loading && (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-400 text-xs">
+                  <td colSpan={8} className="py-8 text-center text-slate-400 text-xs">
                     No company financial submissions found matching &quot;{selectedGrade}&quot; grade and criteria.
                   </td>
                 </tr>

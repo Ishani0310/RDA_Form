@@ -199,7 +199,7 @@ export default function ConsultantRegistrationForm() {
         formId: "RDA-CONSULTANT-Q",
         formSlug: "consultant",
         businessName: organizationName.trim(),
-        province: "Western Province",
+        province: "",
         district: "",
         participantCategory: "Consultant",
         contactOfficer: {

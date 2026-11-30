@@ -120,6 +120,8 @@ export default function ReportDirectoryView({
   const [endDate, setEndDate] = useState<string>("");
   const [selectedRecord, setSelectedRecord] = useState<FormattedRecord | null>(null);
 
+  const showLocation = categoryFilter === "Supplier";
+
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
@@ -302,8 +304,7 @@ export default function ReportDirectoryView({
       "Contact Person",
       "Contact Phone",
       "Official Email",
-      "District",
-      "Province",
+      ...(showLocation ? ["District", "Province"] : []),
       "Submission Date",
       "Status",
     ];
@@ -345,8 +346,7 @@ export default function ReportDirectoryView({
         contactPerson,
         phone,
         email,
-        district,
-        province,
+        ...(showLocation ? [district, province] : []),
         date,
         s.status || "Submitted",
       ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
@@ -513,7 +513,7 @@ export default function ReportDirectoryView({
                   <th className="p-3">Category</th>
                   <th className="p-3">Contact Officer & Phone</th>
                   <th className="p-3">Email Address</th>
-                  <th className="p-3">District / Province</th>
+                  {showLocation && <th className="p-3">District / Province</th>}
                   <th className="p-3">Classification / Grade</th>
                   <th className="p-3">Workshop Attendance</th>
                   <th className="p-3">Submission Date</th>
@@ -523,14 +523,14 @@ export default function ReportDirectoryView({
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">
+                    <td colSpan={showLocation ? 10 : 9} className="p-8 text-center text-slate-400">
                       <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
                       Loading verified records...
                     </td>
                   </tr>
                 ) : filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="p-8 text-center text-slate-400">
+                    <td colSpan={showLocation ? 10 : 9} className="p-8 text-center text-slate-400">
                       <AlertCircle className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                       <p className="font-semibold text-slate-600">No matching records found.</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -603,10 +603,12 @@ export default function ReportDirectoryView({
                             </span>
                           </div>
                         </td>
-                        <td className="p-3">
-                          <div className="font-medium text-slate-800">{district}</div>
-                          <div className="text-[10px] text-slate-400">{province}</div>
-                        </td>
+                        {showLocation && (
+                          <td className="p-3">
+                            <div className="font-medium text-slate-800">{district}</div>
+                            <div className="text-[10px] text-slate-400">{province}</div>
+                          </td>
+                        )}
                         <td className="p-3">
                           <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
                             {grade}

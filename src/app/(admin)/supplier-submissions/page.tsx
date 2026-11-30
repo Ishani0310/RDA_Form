@@ -500,6 +500,35 @@ export default function SupplierSubmissionsPage() {
                     {formatDisplayDate(selectedRecord.submittedAt || selectedRecord.createdAt)}
                   </span>
                 </div>
+
+                {/* Location Details (Suppliers Only) */}
+                {(selectedRecord.questionnaireData?.supplierDetails?.locationAddress ||
+                  selectedRecord.questionnaireData?.supplierDetails?.province ||
+                  selectedRecord.questionnaireData?.locationAddress ||
+                  selectedRecord.provincialOffice) && (
+                  <div className="sm:col-span-2 bg-purple-50/50 border border-purple-200/80 rounded-xl p-3">
+                    <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wider block">
+                      Physical Location &amp; Operating Facility
+                    </span>
+                    <span className="font-semibold text-slate-800 block mt-1">
+                      {selectedRecord.questionnaireData?.supplierDetails?.locationAddress ||
+                        selectedRecord.questionnaireData?.locationAddress ||
+                        "—"}
+                    </span>
+                    {(selectedRecord.questionnaireData?.supplierDetails?.province ||
+                      selectedRecord.questionnaireData?.supplierDetails?.district ||
+                      selectedRecord.provincialOffice) && (
+                      <span className="text-xs text-purple-900 font-medium block mt-0.5">
+                        {[
+                          selectedRecord.questionnaireData?.supplierDetails?.province || selectedRecord.provincialOffice,
+                          selectedRecord.questionnaireData?.supplierDetails?.district,
+                        ]
+                          .filter(Boolean)
+                          .join(" • ")}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {selectedRecord.questionnaireData?.materialsSupplied &&
                   selectedRecord.questionnaireData.materialsSupplied.length > 0 && (
                   <div className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl p-3">

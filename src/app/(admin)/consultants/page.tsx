@@ -27,7 +27,6 @@ import {
   Eye,
   Plus,
 } from "lucide-react";
-import { SRI_LANKA_PROVINCES } from "@/lib/questionnaire-types";
 
 interface ConsultantRecord {
   id: string;
@@ -102,7 +101,6 @@ function ConsultantRegistryContent() {
   const [submissions, setSubmissions] = useState<ConsultantRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [selectedProvince, setSelectedProvince] = useState<string>("ALL");
   const [selectedAttendance, setSelectedAttendance] = useState<string>("ALL");
   const [selectedRecord, setSelectedRecord] = useState<ConsultantRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<ConsultantRecord | null>(null);
@@ -163,11 +161,6 @@ function ConsultantRegistryContent() {
         if (selectedAttendance.toLowerCase() !== attendance) return false;
       }
 
-      // Province filter
-      if (selectedProvince !== "ALL") {
-        if (!prov.includes(selectedProvince.toLowerCase())) return false;
-      }
-
       // Deep multi-field search keyword filter across ALL consultant details
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
@@ -207,7 +200,7 @@ function ConsultantRegistryContent() {
 
       return true;
     });
-  }, [submissions, searchTerm, selectedProvince, selectedAttendance]);
+  }, [submissions, searchTerm, selectedAttendance]);
 
   // Metric counts
   const stats = useMemo(() => {
@@ -238,8 +231,6 @@ function ConsultantRegistryContent() {
       "Designation",
       "Mobile Number",
       "Official Email",
-      "Province",
-      "District",
       "Workshop Attendance",
       "Specializations",
       "Submission Date",
@@ -252,8 +243,6 @@ function ConsultantRegistryContent() {
       const des = q.participant1?.designation || "—";
       const mob = q.participant1?.mobileNumber || q.contactNumber || "—";
       const eml = q.email || q.participant1?.email || "—";
-      const prv = s.provincialOffice || q.province || "—";
-      const dst = q.district || "—";
       const att = q.willParticipate || "Yes";
       const specs = (q.areasOfSpecialty || []).join("; ");
       const subDate = formatDisplayDate(s.submittedAt || s.createdAt);
@@ -265,8 +254,6 @@ function ConsultantRegistryContent() {
         `"${des.replace(/"/g, '""')}"`,
         `"${mob.replace(/"/g, '""')}"`,
         `"${eml.replace(/"/g, '""')}"`,
-        `"${prv.replace(/"/g, '""')}"`,
-        `"${dst.replace(/"/g, '""')}"`,
         `"${att}"`,
         `"${specs.replace(/"/g, '""')}"`,
         `"${subDate}"`,
@@ -450,7 +437,7 @@ function ConsultantRegistryContent() {
       <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           {/* Keyword Search */}
-          <div className="md:col-span-6 relative">
+          <div className="md:col-span-8 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
               type="text"
@@ -469,24 +456,8 @@ function ConsultantRegistryContent() {
             )}
           </div>
 
-          {/* Province Filter */}
-          <div className="md:col-span-3">
-            <select
-              value={selectedProvince}
-              onChange={(e) => setSelectedProvince(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20"
-            >
-              <option value="ALL">All Provinces</option>
-              {SRI_LANKA_PROVINCES.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </div>
-
           {/* Attendance Filter */}
-          <div className="md:col-span-3">
+          <div className="md:col-span-4">
             <select
               value={selectedAttendance}
               onChange={(e) => setSelectedAttendance(e.target.value)}
@@ -512,7 +483,6 @@ function ConsultantRegistryContent() {
                 <th className="py-3.5 px-4">Consultant / Practice Name</th>
                 <th className="py-3.5 px-4">Lead Representative</th>
                 <th className="py-3.5 px-4">Contact Info</th>
-                <th className="py-3.5 px-4">Location</th>
                 <th className="py-3.5 px-4">Areas of Specialty</th>
                 <th className="py-3.5 px-4">Workshop</th>
                 <th className="py-3.5 px-4">Filing Date</th>
@@ -522,7 +492,7 @@ function ConsultantRegistryContent() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="w-6 h-6 border-2 border-blue-900 border-t-transparent rounded-full animate-spin" />
                       <span>Loading consultant directory...</span>
@@ -531,12 +501,12 @@ function ConsultantRegistryContent() {
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
+                  <td colSpan={8} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
                       <Briefcase className="w-8 h-8 text-slate-300" />
                       <div className="font-semibold text-slate-600 text-sm">No consultant records found</div>
                       <p className="text-[11px] text-slate-400">
-                        {searchTerm || selectedProvince !== "ALL" || selectedAttendance !== "ALL"
+                        {searchTerm || selectedAttendance !== "ALL"
                           ? "Try adjusting your search criteria or filters."
                           : "No Form 03 consultant registrations have been submitted yet."}
                       </p>
@@ -604,12 +574,6 @@ function ConsultantRegistryContent() {
                           <Mail className="w-3 h-3 text-slate-400 shrink-0" />
                           <span className="truncate max-w-[160px]">{q.email || q.participant1?.email || "—"}</span>
                         </div>
-                      </td>
-
-                      {/* Location */}
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <div className="text-slate-800">{r.provincialOffice || q.province || "—"}</div>
-                        {q.district && <div className="text-[10px] text-slate-400">{q.district}</div>}
                       </td>
 
                       {/* Specialties */}
@@ -764,17 +728,6 @@ function ConsultantRegistryContent() {
                   <div>
                     <span className="text-slate-400 block text-[10px] uppercase font-bold">Official Email</span>
                     <span>{selectedRecord.questionnaireData?.email || "—"}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Province & District</span>
-                    <span>
-                      {selectedRecord.provincialOffice || selectedRecord.questionnaireData?.province || "—"} •{" "}
-                      {selectedRecord.questionnaireData?.district || "—"}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Office Address</span>
-                    <span>{selectedRecord.questionnaireData?.officeAddress || "—"}</span>
                   </div>
                 </div>
               </div>
