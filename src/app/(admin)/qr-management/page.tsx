@@ -269,45 +269,40 @@ export default function QRManagementPage() {
                 key={f.code}
                 type="button"
                 onClick={() => setSelectedFormCode(f.code)}
-                className={`p-3 rounded-xl border text-left transition-all relative ${
-                  isSelected
-                    ? "bg-blue-950 text-white border-blue-900 shadow-md ring-2 ring-blue-900/30"
-                    : "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200"
-                }`}
+                className={`p-3 rounded-xl border text-left transition-all relative ${isSelected
+                  ? "bg-blue-950 text-white border-blue-900 shadow-md ring-2 ring-blue-900/30"
+                  : "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200"
+                  }`}
               >
                 <div className="flex items-center justify-between gap-1 mb-1">
                   <span
-                    className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                      isSelected
-                        ? "bg-amber-400 text-slate-950"
-                        : "bg-slate-200 text-slate-700 font-bold"
-                    }`}
+                    className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${isSelected
+                      ? "bg-amber-400 text-slate-950"
+                      : "bg-slate-200 text-slate-700 font-bold"
+                      }`}
                   >
                     FORM 0{num}
                   </span>
                   {num === 1 && (
                     <span
-                      className={`text-[9.5px] font-bold ${
-                        isSelected ? "text-emerald-300" : "text-emerald-700"
-                      }`}
+                      className={`text-[9.5px] font-bold ${isSelected ? "text-emerald-300" : "text-emerald-700"
+                        }`}
                     >
                       Published &amp; Locked
                     </span>
                   )}
                   {num === 2 && (
                     <span
-                      className={`text-[9.5px] font-bold ${
-                        isSelected ? "text-blue-200" : "text-blue-700"
-                      }`}
+                      className={`text-[9.5px] font-bold ${isSelected ? "text-blue-200" : "text-blue-700"
+                        }`}
                     >
                       Supplier
                     </span>
                   )}
                   {num === 3 && (
                     <span
-                      className={`text-[9.5px] font-bold ${
-                        isSelected ? "text-amber-300" : "text-amber-700"
-                      }`}
+                      className={`text-[9.5px] font-bold ${isSelected ? "text-amber-300" : "text-amber-700"
+                        }`}
                     >
                       Consultant
                     </span>
@@ -317,13 +312,12 @@ export default function QRManagementPage() {
                   {num === 1
                     ? "Contractor & Stakeholders"
                     : num === 2
-                    ? "Material Supplier"
-                    : "Consultant / Advisory"}
+                      ? "Material Supplier"
+                      : "Consultant / Advisory"}
                 </div>
                 <div
-                  className={`text-[10.5px] font-mono mt-0.5 truncate ${
-                    isSelected ? "text-slate-300" : "text-slate-500"
-                  }`}
+                  className={`text-[10.5px] font-mono mt-0.5 truncate ${isSelected ? "text-slate-300" : "text-slate-500"
+                    }`}
                 >
                   {f.slug === "contractor" ? "/register" : `/register/${f.slug}`}
                 </div>
@@ -385,7 +379,7 @@ export default function QRManagementPage() {
               Form 1 Permanent National QR Code &bull; Officially Distributed &amp; Preserved
             </p>
             <p className="text-amber-800/90 leading-relaxed">
-              This is the official published QR code for Form 1 that has already been distributed nationwide to contractors, suppliers, and government officers. 
+              This is the official published QR code for Form 1 that has already been distributed nationwide to contractors, suppliers, and government officers.
               Its target destination permanently resolves to <strong>/register</strong> and is locked against changes.
             </p>
           </div>
@@ -398,7 +392,7 @@ export default function QRManagementPage() {
               Form {formNumber} Dedicated Independent QR Code
             </p>
             <p className="text-blue-800/90 leading-relaxed">
-              This is the distinct QR code generated exclusively for <strong>&quot;{selectedForm?.title}&quot;</strong> pointing to <strong>/register/{selectedForm?.slug}</strong>. 
+              This is the distinct QR code generated exclusively for <strong>&quot;{selectedForm?.title}&quot;</strong> pointing to <strong>/register/{selectedForm?.slug}</strong>.
               Using this QR code does not affect Form 1&apos;s published QR code in any way.
             </p>
           </div>

@@ -26,7 +26,14 @@ import {
   Trash2,
   Eye,
   Plus,
+  Download,
+  FileDown,
 } from "lucide-react";
+import {
+  generateSingleConsultantPdfHtml,
+  generateAllConsultantsPdfHtml,
+  openPdfWindow,
+} from "@/lib/registry-pdf-helpers";
 
 interface ConsultantRecord {
   id: string;
@@ -272,6 +279,22 @@ function ConsultantRegistryContent() {
     URL.revokeObjectURL(url);
   };
 
+  // Download Individual Consultant Form as PDF
+  const handleDownloadSingleConsultantPdf = (record: ConsultantRecord) => {
+    const html = generateSingleConsultantPdfHtml(record);
+    openPdfWindow(html, `RDA_Consultant_${record.ref || "Form"}`);
+  };
+
+  // Download All Consultants as Master PDF Booklet
+  const handleDownloadAllConsultantsPdf = () => {
+    if (filteredRecords.length === 0) {
+      alert("No consultant records available to generate PDF document.");
+      return;
+    }
+    const html = generateAllConsultantsPdfHtml(filteredRecords);
+    openPdfWindow(html, "RDA_All_Consultants_Directory");
+  };
+
   // Delete submission
   const confirmDelete = async () => {
     if (!deleteCandidate) return;
@@ -360,6 +383,15 @@ function ConsultantRegistryContent() {
               <span>Register New Consultant</span>
               <ExternalLink className="w-3 h-3 text-blue-300" />
             </Link>
+
+            <button
+              onClick={handleDownloadAllConsultantsPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-xl text-xs font-semibold transition-colors shadow-xs"
+              title="Download all registered consultants in a single comprehensive master PDF dossier"
+            >
+              <Download className="w-4 h-4" />
+              <span>Download All Consultants PDF</span>
+            </button>
 
             <button
               onClick={fetchRecords}
@@ -617,16 +649,28 @@ function ConsultantRegistryContent() {
 
                       {/* Actions */}
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
+                            type="button"
+                            onClick={() => handleDownloadSingleConsultantPdf(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-blue-900 hover:text-blue-950 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer"
+                            title="Download full consultant registration form as PDF"
+                          >
+                            <FileDown className="w-3.5 h-3.5" />
+                            <span>PDF</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setSelectedRecord(r)}
-                            className="p-1.5 text-blue-900 hover:text-blue-950 rounded-lg hover:bg-blue-50 transition-colors"
+                            className="p-1.5 text-slate-700 hover:text-blue-950 rounded-lg hover:bg-slate-100 transition-colors"
                             title="Inspect Consultant Record"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
 
                           <button
+                            type="button"
                             onClick={() => setDeleteCandidate(r)}
                             className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
                             title="Delete Record"
@@ -678,6 +722,14 @@ function ConsultantRegistryContent() {
               </div>
 
               <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleDownloadSingleConsultantPdf(selectedRecord)}
+                  className="px-3 py-1.5 bg-blue-800 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors"
+                  title="Download Official Form as PDF"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download PDF</span>
+                </button>
                 <button
                   onClick={() => window.print()}
                   className="p-2 text-white/80 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
@@ -842,16 +894,26 @@ function ConsultantRegistryContent() {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 flex-wrap">
               <span className="text-[11px] text-slate-500 font-mono">
                 System Record ID: {selectedRecord.id}
               </span>
-              <button
-                onClick={() => setSelectedRecord(null)}
-                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold transition-colors"
-              >
-                Close Dossier
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSingleConsultantPdf(selectedRecord)}
+                  className="px-4 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download Form (PDF)</span>
+                </button>
+                <button
+                  onClick={() => setSelectedRecord(null)}
+                  className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold transition-colors"
+                >
+                  Close Dossier
+                </button>
+              </div>
             </div>
           </div>
         </div>

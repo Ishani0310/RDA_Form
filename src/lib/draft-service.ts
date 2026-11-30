@@ -615,8 +615,8 @@ export async function saveOrUpdateDraft(
   const permanentRef = isSupplierForm
     ? await generateSupplierRegistrationReference(new Date().getFullYear())
     : isConsultantForm
-    ? await generateConsultantRegistrationReference(new Date().getFullYear())
-    : await generatePermanentRegistrationReference(new Date().getFullYear());
+      ? await generateConsultantRegistrationReference(new Date().getFullYear())
+      : await generatePermanentRegistrationReference(new Date().getFullYear());
 
   const submission = await Submission.create({
     submissionReference: permanentRef,
@@ -1297,8 +1297,8 @@ export async function submitDirectDeclaration(
     isNewForm2
       ? generateSupplierRegistrationReference(new Date().getFullYear())
       : isConsultantForm
-      ? generateConsultantRegistrationReference(new Date().getFullYear())
-      : generatePermanentRegistrationReference(new Date().getFullYear()),
+        ? generateConsultantRegistrationReference(new Date().getFullYear())
+        : generatePermanentRegistrationReference(new Date().getFullYear()),
     getCachedPublishedQuestionnaire(targetFormCode),
     normalizedQ.participantCategory === "Contractor" && registrationNumber && !registrationNumber.startsWith("REG-")
       ? Contractor.findOne({ registrationNumber, status: { $in: ["Verified", "Pending_Review"] } }).select("_id").lean()
@@ -1309,8 +1309,8 @@ export async function submitDirectDeclaration(
         ...(isNewForm2
           ? { $or: [{ formId: "RDA-SUPPLIER-Q" }, { formSlug: "supplier" }] }
           : isConsultantForm
-          ? { $or: [{ formId: "RDA-CONSULTANT-Q" }, { formSlug: "consultant" }] }
-          : { formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] } }),
+            ? { $or: [{ formId: "RDA-CONSULTANT-Q" }, { formSlug: "consultant" }] }
+            : { formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] } }),
         $or: [
           { "questionnaireData.email": candidateEmail },
           { "questionnaireData.participant1.email": candidateEmail },
@@ -1458,8 +1458,8 @@ export async function submitDirectDeclaration(
         schemaVersion: isNewForm2
           ? "1.0.0-supplier-form"
           : isConsultantForm
-          ? "1.0.0-consultant-form"
-          : (activePublished?.version || "2.0.0-official-form"),
+            ? "1.0.0-consultant-form"
+            : (activePublished?.version || "2.0.0-official-form"),
         formId: isNewForm2 ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : "RDA-ICDP-CONTRACTOR-Q",
         formSlug: isNewForm2 ? "supplier" : isConsultantForm ? "consultant" : "contractor",
         questionnaireId: activePublished?._id,
