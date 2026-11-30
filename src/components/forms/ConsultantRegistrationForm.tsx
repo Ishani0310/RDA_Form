@@ -25,6 +25,9 @@ import {
   Clock,
   Lock,
   ArrowRight,
+  Info,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
 const CONSULTANCY_DOMAINS = [
@@ -46,6 +49,7 @@ export default function ConsultantRegistrationForm() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [submittedRef, setSubmittedRef] = useState<string | null>(null);
+  const [showWorkshopInfo, setShowWorkshopInfo] = useState(false);
 
   // Form State
   const [organizationName, setOrganizationName] = useState("");
@@ -312,104 +316,263 @@ export default function ConsultantRegistrationForm() {
     <div className="min-h-screen bg-slate-50 py-6 sm:py-10 px-3 sm:px-6 font-sans antialiased text-slate-800">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* ========================================================= */}
-        {/* TOP GOVERNMENT HEADER WITH OFFICIAL LOGOS & WORKSHOP DETAILS */}
+        {/* TOP GOVERNMENT BANNER - CLEAN FORM 1 STYLE WITH ACCORDION */}
         {/* ========================================================= */}
-        <header className="bg-gradient-to-r from-blue-950 via-slate-900 to-blue-900 text-white rounded-xl p-3.5 sm:p-4 shadow-lg relative overflow-hidden">
-          <div className="absolute right-0 top-0 bottom-0 opacity-5 pointer-events-none flex items-center pr-4">
-            <Briefcase className="w-32 h-32 text-white" />
-          </div>
+        <div className="bg-gradient-to-br from-[#07162c] via-[#0b1f3a] to-[#0f294d] text-white p-4 pl-3 sm:p-6 sm:pl-4 lg:p-7 lg:pl-4.5 rounded-2xl shadow-xl border border-white/10 relative overflow-hidden">
+          {/* Left Vibrant Green Accent Bar (Matching Form 1) */}
+          <div className="absolute left-0 top-0 bottom-0 w-1 sm:w-1.25 bg-gradient-to-b from-emerald-400 via-green-400 to-emerald-500 shadow-[0_0_12px_rgba(34,197,94,0.65)] z-20" />
 
-          <div className="relative z-10 space-y-2.5">
-            {/* Top row: Official Logos & Form 03 Badge */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-              {/* 3 Official Logos: Ministry, RDA, ICDP (Neat compact horizontal row) */}
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap">
-                <div className="bg-white rounded-md p-1 shadow-xs border border-white/20 shrink-0">
+          <div className="absolute -right-16 -top-16 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+          <div className="absolute -left-16 -bottom-16 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+
+          <div className="relative z-10">
+            {/* Mobile Layout (< sm) */}
+            <div className="sm:hidden space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] min-[360px]:text-[11px] font-bold text-amber-400 uppercase tracking-wider block whitespace-nowrap">
+                  Road Development Authority &bull; Sri Lanka
+                </span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[9px] font-bold tracking-wider uppercase shrink-0">
+                  <ShieldCheck className="w-2.5 h-2.5 text-amber-400" />
+                  <span>Form 03</span>
+                </span>
+              </div>
+
+              <h1 className="text-[15px] min-[360px]:text-[17px] font-black tracking-tight text-white leading-snug">
+                Early Market Engagement Workshop
+              </h1>
+
+              <p className="text-[11.5px] min-[360px]:text-xs text-slate-200 leading-relaxed">
+                <span className="text-slate-300 font-normal">Organized by </span>
+                <span className="text-amber-300 font-bold tracking-wide">Inclusive Connectivity and Development Project (ICDP)</span>
+              </p>
+
+              <div className="pt-0.5 flex items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white/10 backdrop-blur-sm border border-white/15 text-[10px] min-[360px]:text-xs font-semibold text-amber-300 shadow-sm shrink-0">
+                  <Calendar className="w-3 h-3 min-[360px]:w-3.5 min-[360px]:h-3.5 text-amber-400 shrink-0" />
+                  <span>07 December 2026</span>
+                </div>
+
+                {/* 3 Logos in official white box */}
+                <div className="bg-white rounded-xl px-2 py-1 shadow-md border border-white/40 shrink-0 flex items-center gap-1.5 max-w-[150px]">
                   <img
                     src="/ministry-logo.png"
                     alt="Ministry of Transport, Highways and Urban Development"
-                    className="h-6 sm:h-7.5 w-auto object-contain"
+                    className="h-3.5 w-auto object-contain"
                   />
-                </div>
-                <div className="bg-white rounded-md p-1 shadow-xs border border-white/20 shrink-0">
+                  <div className="h-4 w-px bg-slate-200" />
                   <img
                     src="/rda-logo.png"
                     alt="Road Development Authority Sri Lanka"
-                    className="h-6 sm:h-7.5 w-auto object-contain"
+                    className="h-4 w-auto object-contain"
                   />
-                </div>
-                <div className="bg-white rounded-md p-1 shadow-xs border border-white/20 shrink-0">
+                  <div className="h-4 w-px bg-slate-200" />
                   <img
                     src="/icdp-logo.jpg"
-                    alt="Inclusive Connectivity and Development Project (ICDP)"
-                    className="h-6 sm:h-7.5 w-auto object-contain rounded-xs"
+                    alt="ICDP"
+                    className="h-3.5 w-auto object-contain rounded-xs"
                   />
                 </div>
               </div>
+            </div>
 
-              {/* Form 03 Badge */}
-              <div className="flex items-center">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold tracking-wider uppercase shadow-xs">
-                  <ShieldCheck className="w-3 h-3 text-amber-400" />
-                  <span>FORM 03 • CONSULTANT REGISTRATION</span>
+            {/* Tablet & Desktop Layout (>= sm) */}
+            <div className="hidden sm:flex sm:items-center sm:justify-between sm:gap-6 lg:gap-8">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[11px] lg:text-xs tracking-widest font-bold text-amber-400 uppercase">
+                    Road Development Authority &bull; Sri Lanka
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold tracking-wider uppercase">
+                    <ShieldCheck className="w-3 h-3 text-amber-400" />
+                    <span>Form 03 &bull; Consultant Registration</span>
+                  </span>
+                </div>
+
+                <h1 className="text-xl sm:text-2xl md:text-[25px] lg:text-[28px] font-black tracking-tight text-white leading-tight">
+                  Early Market Engagement Workshop
+                </h1>
+
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  <span className="text-slate-300 font-normal">Organized by </span>
+                  <span className="text-amber-300 font-bold tracking-wide">
+                    Inclusive Connectivity and Development Project (ICDP)
+                  </span>
+                </p>
+
+                <div className="pt-1 flex items-center gap-3">
+                  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 text-xs font-semibold text-amber-300 shadow-sm">
+                    <Calendar className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span>07 December 2026</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Official Logos Card (Ministry, RDA, ICDP) */}
+              <div className="shrink-0 flex items-center">
+                <div className="bg-white rounded-2xl px-4 py-3 shadow-lg border border-white/40 flex flex-col items-center gap-2 max-w-[240px]">
+                  <img
+                    src="/ministry-logo.png"
+                    alt="Ministry of Transport, Highways and Urban Development"
+                    className="h-6 sm:h-7 w-auto object-contain"
+                  />
+                  <div className="w-full border-t border-slate-200" />
+                  <div className="flex items-center justify-center gap-3">
+                    <img
+                      src="/rda-logo.png"
+                      alt="Road Development Authority Sri Lanka"
+                      className="h-7 sm:h-8 w-auto object-contain"
+                    />
+                    <div className="h-6 w-px bg-slate-200" />
+                    <img
+                      src="/icdp-logo.jpg"
+                      alt="Inclusive Connectivity and Development Project (ICDP)"
+                      className="h-7 sm:h-8 w-auto object-contain rounded"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Official Workshop Information & Instructions Accordion (Form 1 Style) */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-xs">
+          <button
+            type="button"
+            onClick={() => setShowWorkshopInfo(!showWorkshopInfo)}
+            className="w-full p-3 sm:p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left block"
+          >
+            {/* Mobile Layout (< sm) */}
+            <div className="sm:hidden space-y-2">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <div className="w-6 h-6 rounded-lg bg-blue-100/70 text-blue-900 flex items-center justify-center shrink-0 mt-0.5">
+                    <Info className="w-3.5 h-3.5 text-blue-900" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-900 block text-xs leading-snug">
+                      About the Workshop &amp; Instructions
+                    </span>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-600 mt-0.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-blue-900 shrink-0" />
+                        <span className="font-semibold text-slate-800">07 Dec 2026</span>
+                        <span className="text-slate-500">(8.30 AM)</span>
+                      </span>
+                      <span className="text-slate-300">&bull;</span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3 h-3 text-emerald-700 shrink-0" />
+                        <span className="truncate">Waters Edge, Battaramulla</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-1 rounded-md bg-white border border-slate-200 shadow-2xs shrink-0 mt-0.5">
+                  {showWorkshopInfo ? (
+                    <ChevronUp className="w-4 h-4 text-slate-700" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-700" />
+                  )}
+                </div>
+              </div>
+
+              <div className="pl-8.5">
+                <span className="inline-flex items-center gap-1 font-bold text-[10.5px] text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/80 shadow-2xs">
+                  <Clock className="w-3 h-3 text-rose-600 shrink-0" />
+                  <span>Deadline: 03 Dec 2026 (Before 11.00 PM)</span>
                 </span>
               </div>
             </div>
 
-            {/* Institutional Hierarchy & Title */}
-            <div className="space-y-0.5">
-              <div className="text-amber-400 text-[10px] sm:text-[10.5px] font-bold tracking-wider uppercase">
-                Government of Sri Lanka • Democratic Socialist Republic of Sri Lanka
-              </div>
-              <h1 className="text-sm sm:text-base font-black tracking-tight text-white leading-snug">
-                Inclusive Connectivity and Development Project (ICDP)
-              </h1>
-              <div className="text-[10px] sm:text-[11px] text-blue-200 font-medium leading-tight">
-                Organized by Inclusive Connectivity and Development Project (ICDP), Road Development Authority (RDA) &bull; Ministry of Transport, Highways and Urban Development
-              </div>
-              <p className="text-slate-300 text-[10.5px] sm:text-xs pt-0.5 leading-snug max-w-3xl">
-                Early Market Engagement Workshop — Consultant &amp; Advisory Specialist Registration Questionnaire (Form 03).
-                Tailored for consulting engineering firms, independent design specialists, and technical advisors.
-              </p>
-            </div>
-
-            {/* Key Event Details: Workshop Date & Time, Venue, and Registration Deadline */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-              {/* Workshop Date & Time */}
-              <div className="p-2 sm:p-2.5 bg-white/10 backdrop-blur-xs rounded-lg border border-white/10 flex items-start gap-2">
-                <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-[9px] text-slate-300 uppercase tracking-wider font-semibold">
-                    Workshop Date &amp; Time
+            {/* Tablet & Desktop Layout (>= sm) */}
+            <div className="hidden sm:flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-blue-100/70 text-blue-900 flex items-center justify-center shrink-0">
+                  <Info className="w-4 h-4 text-blue-900" />
+                </div>
+                <div className="min-w-0">
+                  <span className="font-bold text-slate-900 block text-sm leading-snug">
+                    About the Workshop &amp; Registration Instructions
+                  </span>
+                  <div className="flex items-center gap-2 text-[11px] text-slate-600 mt-0.5">
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
+                      <Calendar className="w-3 h-3 text-blue-900 shrink-0" />
+                      <span>07 Dec 2026</span>
+                      <span className="font-normal text-slate-500">(8.30 AM)</span>
+                    </span>
+                    <span className="text-slate-300">&bull;</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-slate-800">
+                      <MapPin className="w-3 h-3 text-emerald-700 shrink-0" />
+                      <span>Waters Edge (The Pavilion), Battaramulla</span>
+                    </span>
                   </div>
-                  <div className="text-[11px] sm:text-xs font-bold text-white leading-tight mt-0.5">07 December 2026 (8.30 AM)</div>
                 </div>
               </div>
-
-              {/* Venue */}
-              <div className="p-2 sm:p-2.5 bg-white/10 backdrop-blur-xs rounded-lg border border-white/10 flex items-start gap-2">
-                <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-[9px] text-slate-300 uppercase tracking-wider font-semibold">
-                    Workshop Venue
+              <div className="shrink-0 flex items-center gap-2.5 text-[11px] text-slate-500">
+                <span className="inline-flex items-center gap-1 font-bold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/80 shadow-2xs">
+                  <Clock className="w-3 h-3 text-rose-600 shrink-0" />
+                  <span>Deadline: 03 Dec 2026 (Before 11.00 PM)</span>
+                </span>
+                <div className="flex items-center gap-1">
+                  <span className="hidden md:inline font-medium text-slate-600">
+                    {showWorkshopInfo ? "Hide Details" : "View Details"}
+                  </span>
+                  <div className="p-1 rounded-md bg-white border border-slate-200 shadow-2xs">
+                    {showWorkshopInfo ? (
+                      <ChevronUp className="w-4 h-4 text-slate-700" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-700" />
+                    )}
                   </div>
-                  <div className="text-[11px] sm:text-xs font-bold text-white leading-tight mt-0.5">Waters Edge (The Pavilion), Battaramulla</div>
-                </div>
-              </div>
-
-              {/* Registration Deadline */}
-              <div className="p-2 sm:p-2.5 bg-rose-500/20 backdrop-blur-xs rounded-lg border border-rose-400/40 flex items-start gap-2 shadow-xs">
-                <Clock className="w-3.5 h-3.5 text-rose-300 shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-[9px] text-rose-300 uppercase tracking-wider font-bold">
-                    Registration Deadline
-                  </div>
-                  <div className="text-[11px] sm:text-xs font-extrabold text-white leading-tight mt-0.5">03 December 2026 (Before 11.00 PM)</div>
                 </div>
               </div>
             </div>
-          </div>
-        </header>
+          </button>
+
+          {showWorkshopInfo && (
+            <div className="p-3.5 sm:p-6 space-y-4 border-t border-slate-200 bg-white leading-relaxed text-slate-700">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5">
+                {/* Workshop Overview Card */}
+                <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+                  <h3 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-blue-900" />
+                    <span>Workshop Overview</span>
+                  </h3>
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    <strong className="font-bold text-blue-900">
+                      Organized by Inclusive Connectivity and Development Project (ICDP)
+                    </strong>
+                    , Road Development Authority (RDA). This Early Market Engagement Workshop engages consulting engineering firms, independent specialists, and technical advisors in the strategic development and consultancy procurement framework.
+                  </p>
+                </div>
+
+                {/* Key Milestones & Contacts Card */}
+                <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+                  <h3 className="font-bold text-slate-900 uppercase text-[11px] tracking-wider flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-blue-900" />
+                    <span>Key Milestones &amp; Contacts</span>
+                  </h3>
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 text-slate-800 font-semibold">
+                        <Calendar className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+                        <span>07 December 2026 (8.30 AM onwards)</span>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-600">
+                      <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Waters Edge (The Pavilion), Battaramulla</span>
+                    </div>
+                    <div className="pt-1 text-[11px] text-slate-500 border-t border-slate-200">
+                      For inquiries: <span className="font-medium text-slate-700">icdprda@gmail.com</span> &bull; Tel: <span className="font-medium text-slate-700">+94 11 288 8888</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
 
         {errorMsg && (
           <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-start gap-3 shadow-sm">
