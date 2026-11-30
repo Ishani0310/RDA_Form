@@ -103,17 +103,12 @@ const FINANCIAL_YEARS_LIST = [
 ];
 
 function formatLKR(val: number): string {
-  if (val === 0 || !val) return "—";
-  if (Math.abs(val) >= 1_000_000_000) {
-    return `${(val / 1_000_000_000).toFixed(2)} B`;
-  }
-  if (Math.abs(val) >= 1_000_000) {
-    return `${(val / 1_000_000).toFixed(2)} M`;
-  }
-  if (Math.abs(val) >= 1_000) {
-    return `${(val / 1_000).toFixed(1)} K`;
-  }
-  return val.toLocaleString("en-US");
+  if (val === null || val === undefined || isNaN(val)) return "—";
+  if (val === 0) return "0 LKR";
+  const isNegative = val < 0;
+  const absVal = Math.abs(Math.round(val));
+  const formatted = absVal.toLocaleString("en-US");
+  return isNegative ? `-${formatted} LKR` : `${formatted} LKR`;
 }
 
 export default function FinancialAnalyticsPage() {
@@ -348,7 +343,6 @@ export default function FinancialAnalyticsPage() {
                     : "Net Worth:"}
                 </span>
                 <span className="font-black text-sm text-amber-300">
-                  LKR{" "}
                   {formatLKR(
                     selectedMetric === "revenue"
                       ? top.revenue
