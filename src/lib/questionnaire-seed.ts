@@ -1197,6 +1197,94 @@ export async function seedAdditionalBaselineForms(): Promise<void> {
 }
 
 export const SUPPLIER_QUESTIONNAIRE_CODE = "RDA-SUPPLIER-Q";
+export const CONSULTANT_QUESTIONNAIRE_CODE = "RDA-CONSULTANT-Q";
+
+export async function seedConsultantQuestionnaire(): Promise<IQuestionnaire> {
+  await connectToDatabase();
+
+  const existing = await Questionnaire.findOne({
+    $or: [{ code: CONSULTANT_QUESTIONNAIRE_CODE }, { slug: "consultant" }],
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  const consultantForm = await Questionnaire.create({
+    title: "RDA Consultant Registration Questionnaire",
+    code: CONSULTANT_QUESTIONNAIRE_CODE,
+    slug: "consultant",
+    category: "Consultant",
+    isDefault: false,
+    version: "1.0",
+    versionNumber: 1,
+    status: "PUBLISHED",
+    isPublished: true,
+    isLocked: false,
+    publishedAt: new Date(),
+    description: "Official institutional questionnaire for collecting consulting engineering firms, design specialists, and technical advisors under the Inclusive Connectivity and Development Project (ICDP).",
+    instructions: "Please enter your verified consultancy firm or individual specialist details, contact information, and representative designation.",
+    sections: [
+      {
+        id: "sec_consultant_info",
+        code: "SEC-01",
+        title: "Section 1: Consultancy Firm & Representative Information",
+        description: "Official identification and representative contacts.",
+        displayOrder: 1,
+        questions: [
+          {
+            id: "organizationName",
+            code: "CONS_01",
+            number: 1,
+            text: "Name of Consultancy Firm / Independent Specialist",
+            fieldType: "short_text",
+            isRequired: true,
+            displayOrder: 1,
+          },
+          {
+            id: "contactNumber",
+            code: "CONS_02",
+            number: 2,
+            text: "Primary Contact Number",
+            fieldType: "telephone",
+            isRequired: true,
+            displayOrder: 2,
+          },
+          {
+            id: "email",
+            code: "CONS_03",
+            number: 3,
+            text: "Official Email Address",
+            fieldType: "email",
+            isRequired: true,
+            displayOrder: 3,
+          },
+          {
+            id: "willParticipate",
+            code: "CONS_04",
+            number: 4,
+            text: "Will you be participating in the workshop on 07 December 2026?",
+            fieldType: "radio",
+            isRequired: true,
+            displayOrder: 4,
+            options: [
+              { id: "opt_yes", value: "Yes", label: "Yes", displayOrder: 1, isActive: true },
+              { id: "opt_no", value: "No", label: "No", displayOrder: 2, isActive: true },
+            ],
+          },
+        ],
+      },
+    ],
+    stats: {
+      totalSections: 1,
+      totalQuestions: 4,
+      requiredQuestions: 4,
+      totalWeight: 100,
+    },
+  });
+
+  return consultantForm;
+}
 
 export function getSupplierSections(): IFormSection[] {
   return [

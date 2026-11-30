@@ -7,6 +7,7 @@ import { recordActivityLog } from "@/lib/audit";
 import {
   DEFAULT_QUESTIONNAIRE_CODE,
   seedSupplierQuestionnaire,
+  seedConsultantQuestionnaire,
 } from "@/lib/questionnaire-seed";
 
 /**
@@ -39,6 +40,15 @@ export async function GET(request: NextRequest) {
       const supplierDoc = await Questionnaire.findOne({ code: "RDA-SUPPLIER-Q", status: { $ne: "ARCHIVED" } }).lean();
       if (supplierDoc) {
         formsMap.set("RDA-SUPPLIER-Q", [supplierDoc as any]);
+      }
+    }
+
+    // Ensure the new Consultant Registration Form (Form 3) is automatically seeded if not present
+    if (!formsMap.has("RDA-CONSULTANT-Q")) {
+      await seedConsultantQuestionnaire().catch(() => {});
+      const consultantDoc = await Questionnaire.findOne({ code: "RDA-CONSULTANT-Q", status: { $ne: "ARCHIVED" } }).lean();
+      if (consultantDoc) {
+        formsMap.set("RDA-CONSULTANT-Q", [consultantDoc as any]);
       }
     }
 

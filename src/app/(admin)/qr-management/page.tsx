@@ -35,7 +35,7 @@ export default function QRManagementPage() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // 1. Fetch available active forms
+  // 1. Fetch available active forms with fallback to all 3 official forms
   useEffect(() => {
     const loadForms = async () => {
       try {
@@ -43,15 +43,95 @@ export default function QRManagementPage() {
         const res = await fetch("/api/forms");
         if (res.ok) {
           const data = await res.json();
-          if (data.success && data.forms) {
-            setForms(data.forms);
+          if (data.success && data.forms && data.forms.length > 0) {
+            // Ensure Form 3 is in list if not yet loaded from DB
+            const existingForms: IFormSummary[] = data.forms;
+            const hasForm3 = existingForms.some(
+              (f) => f.code === "RDA-CONSULTANT-Q" || f.slug === "consultant"
+            );
+            if (!hasForm3) {
+              existingForms.push({
+                formId: "RDA-CONSULTANT-Q",
+                code: "RDA-CONSULTANT-Q",
+                title: "Form 3: RDA Consultant Registration Questionnaire",
+                description: "Official registration questionnaire for consulting engineering firms, independent specialists, and technical advisors.",
+                instructions: "",
+                category: "Consultant",
+                slug: "consultant",
+                status: "PUBLISHED",
+                publishedVersion: "1.0",
+                isLocked: false,
+                isDefault: false,
+                stats: { totalSections: 1, totalQuestions: 4, requiredQuestions: 4, optionalQuestions: 0, conditionalQuestions: 0 },
+                submissionsCount: 0,
+                publicUrl: "/register/consultant",
+                totalVersions: 1,
+              });
+            }
+            setForms(existingForms);
+            return;
           }
         }
       } catch {
-        // Fallback silently
+        // Fallback silently to static list below
       } finally {
         setFormsLoading(false);
       }
+
+      // Hardcoded high-reliability fallback if DB forms endpoint is cold
+      setForms([
+        {
+          formId: "RDA-ICDP-CONTRACTOR-Q",
+          code: "RDA-ICDP-CONTRACTOR-Q",
+          title: "Form 1: RDA Contractor Registration Questionnaire",
+          description: "Permanent distributed national questionnaire for contractors, materials suppliers, and institutions.",
+          instructions: "",
+          category: "Contractor",
+          slug: "contractor",
+          status: "PUBLISHED",
+          publishedVersion: "1.0",
+          isLocked: true,
+          isDefault: true,
+          stats: { totalSections: 11, totalQuestions: 45, requiredQuestions: 30, optionalQuestions: 15, conditionalQuestions: 5 },
+          submissionsCount: 0,
+          publicUrl: "/register",
+          totalVersions: 1,
+        },
+        {
+          formId: "RDA-SUPPLIER-Q",
+          code: "RDA-SUPPLIER-Q",
+          title: "Form 2: RDA Supplier Registration Questionnaire",
+          description: "Official registration questionnaire for materials suppliers and manufacturers.",
+          instructions: "",
+          category: "Supplier",
+          slug: "supplier",
+          status: "PUBLISHED",
+          publishedVersion: "1.0",
+          isLocked: false,
+          isDefault: false,
+          stats: { totalSections: 3, totalQuestions: 15, requiredQuestions: 10, optionalQuestions: 5, conditionalQuestions: 2 },
+          submissionsCount: 0,
+          publicUrl: "/register/supplier",
+          totalVersions: 1,
+        },
+        {
+          formId: "RDA-CONSULTANT-Q",
+          code: "RDA-CONSULTANT-Q",
+          title: "Form 3: RDA Consultant Registration Questionnaire",
+          description: "Official registration questionnaire for consulting engineering firms and advisors.",
+          instructions: "",
+          category: "Consultant",
+          slug: "consultant",
+          status: "PUBLISHED",
+          publishedVersion: "1.0",
+          isLocked: false,
+          isDefault: false,
+          stats: { totalSections: 1, totalQuestions: 4, requiredQuestions: 4, optionalQuestions: 0, conditionalQuestions: 0 },
+          submissionsCount: 0,
+          publicUrl: "/register/consultant",
+          totalVersions: 1,
+        },
+      ]);
     };
     loadForms();
   }, []);
@@ -177,19 +257,88 @@ export default function QRManagementPage() {
         </div>
       </div>
 
-      {/* Form Selector Card */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-sm space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-              Select Questionnaire for QR Code
-            </label>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Each form receives its own dedicated QR code. Form 1&apos;s published QR code remains permanently locked and untouched.
-            </p>
-          </div>
+      {/* Form Selector Card with Quick Navigation Tabs */}
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
+        {/* Quick Click Tabs for the 3 Official Forms */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {forms.slice(0, 3).map((f, idx) => {
+            const isSelected = selectedForm?.code === f.code;
+            const num = idx + 1;
+            return (
+              <button
+                key={f.code}
+                type="button"
+                onClick={() => setSelectedFormCode(f.code)}
+                className={`p-3 rounded-xl border text-left transition-all relative ${
+                  isSelected
+                    ? "bg-blue-950 text-white border-blue-900 shadow-md ring-2 ring-blue-900/30"
+                    : "bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 mb-1">
+                  <span
+                    className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                      isSelected
+                        ? "bg-amber-400 text-slate-950"
+                        : "bg-slate-200 text-slate-700 font-bold"
+                    }`}
+                  >
+                    FORM 0{num}
+                  </span>
+                  {num === 1 && (
+                    <span
+                      className={`text-[9.5px] font-bold ${
+                        isSelected ? "text-emerald-300" : "text-emerald-700"
+                      }`}
+                    >
+                      Published &amp; Locked
+                    </span>
+                  )}
+                  {num === 2 && (
+                    <span
+                      className={`text-[9.5px] font-bold ${
+                        isSelected ? "text-blue-200" : "text-blue-700"
+                      }`}
+                    >
+                      Supplier
+                    </span>
+                  )}
+                  {num === 3 && (
+                    <span
+                      className={`text-[9.5px] font-bold ${
+                        isSelected ? "text-amber-300" : "text-amber-700"
+                      }`}
+                    >
+                      Consultant
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs font-bold truncate">
+                  {num === 1
+                    ? "Contractor & Stakeholders"
+                    : num === 2
+                    ? "Material Supplier"
+                    : "Consultant / Advisory"}
+                </div>
+                <div
+                  className={`text-[10.5px] font-mono mt-0.5 truncate ${
+                    isSelected ? "text-slate-300" : "text-slate-500"
+                  }`}
+                >
+                  {f.slug === "contractor" ? "/register" : `/register/${f.slug}`}
+                </div>
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="flex items-center gap-2">
+        {forms.length > 3 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            <div>
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Additional Forms
+              </label>
+            </div>
             <select
               aria-label="Select Form for QR Code"
               value={selectedFormCode}
@@ -198,17 +347,12 @@ export default function QRManagementPage() {
             >
               {forms.map((f, idx) => (
                 <option key={f.code} value={f.code}>
-                  Form {idx + 1}: {f.title} {f.code === "RDA-ICDP-CONTRACTOR-Q" ? "(Permanent Distributed Form)" : ""}
+                  Form {idx + 1}: {f.title}
                 </option>
               ))}
-              {forms.length === 0 && (
-                <option value="RDA-ICDP-CONTRACTOR-Q">
-                  Form 1: RDA Contractor Registration Questionnaire (Permanent Distributed Form)
-                </option>
-              )}
             </select>
           </div>
-        </div>
+        )}
 
         {/* Selected Form Status Strip */}
         <div className="flex items-center gap-2 pt-2 border-t border-slate-100 flex-wrap text-xs">
@@ -216,7 +360,7 @@ export default function QRManagementPage() {
             FORM {formNumber < 10 ? `0${formNumber}` : formNumber}
           </span>
           <span className="font-bold text-slate-900 truncate max-w-md">
-            {selectedForm?.title || "Form 1: RDA Contractor Registration & Capacity Declaration Questionnaire"}
+            {selectedForm?.title || "Form 1: RDA Contractor Registration Questionnaire"}
           </span>
           {isForm1 ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
@@ -226,7 +370,7 @@ export default function QRManagementPage() {
           ) : (
             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
               <QrCode className="w-3 h-3 text-blue-700" />
-              <span>DEDICATED SEPARATE FORM QR</span>
+              <span>DEDICATED SEPARATE FORM QR (INDEPENDENT)</span>
             </span>
           )}
         </div>
