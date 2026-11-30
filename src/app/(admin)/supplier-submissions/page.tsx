@@ -97,18 +97,35 @@ export default function SupplierSubmissionsPage() {
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
 
+      // Deep multi-field search across all supplier fields
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
-        const phone = (q.contactNumber || "").toLowerCase();
-        const email = (q.email || "").toLowerCase();
+        const sup = q.supplierDetails || {};
+        const phone = (q.contactNumber || sup.contactNumber || q.participant1?.mobileNumber || "").toLowerCase();
+        const email = (q.email || sup.email || q.participant1?.email || "").toLowerCase();
         const ref = (s.ref || "").toLowerCase();
+        const regNo = (sup.businessRegNumber || q.businessRegistrationNumber || s.regNo || "").toLowerCase();
+        const supType = (s.supplierType || sup.supplierType || q.supplierType || "").toLowerCase();
+        const materials = (sup.materialsSupplied || []).join(" ").toLowerCase() + " " + (sup.materialsOther || "").toLowerCase();
+        const repName = (q.participant1?.fullName || sup.contactPerson || "").toLowerCase();
+        const repDesig = (q.participant1?.designation || "").toLowerCase();
+        const prov = (s.provincialOffice || sup.province || q.province || "").toLowerCase();
+        const district = (sup.district || q.district || "").toLowerCase();
+        const address = (sup.locationAddress || q.officeAddress || "").toLowerCase();
 
         const match =
           orgName.includes(term) ||
           phone.includes(term) ||
           email.includes(term) ||
           ref.includes(term) ||
-          (s.supplierType || q.supplierType || "").toLowerCase().includes(term);
+          regNo.includes(term) ||
+          supType.includes(term) ||
+          materials.includes(term) ||
+          repName.includes(term) ||
+          repDesig.includes(term) ||
+          prov.includes(term) ||
+          district.includes(term) ||
+          address.includes(term);
 
         if (!match) return false;
       }

@@ -244,16 +244,25 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Global Search: Organization Name, ICTAD Reg No, Contact Number, Email
+    // Deep Search Across Any Field Details (Organization, Contacts, Representatives, Address, Grades, Specialties, Materials, Notes, Reference)
     if (search) {
       const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = { $regex: escaped, $options: "i" };
+
       const matchingContractors = await Contractor.find({
         $or: [
-          { businessName: { $regex: escaped, $options: "i" } },
-          { registrationNumber: { $regex: escaped, $options: "i" } },
-          { "contactOfficer.phone": { $regex: escaped, $options: "i" } },
-          { "contactOfficer.email": { $regex: escaped, $options: "i" } },
-          { "contactOfficer.name": { $regex: escaped, $options: "i" } },
+          { businessName: searchRegex },
+          { registrationNumber: searchRegex },
+          { businessRegistrationNumber: searchRegex },
+          { "contactOfficer.phone": searchRegex },
+          { "contactOfficer.email": searchRegex },
+          { "contactOfficer.name": searchRegex },
+          { "contactOfficer.designation": searchRegex },
+          { cidaGrade: searchRegex },
+          { primarySpeciality: searchRegex },
+          { province: searchRegex },
+          { district: searchRegex },
+          { address: searchRegex },
         ],
       })
         .select("_id")
@@ -262,15 +271,58 @@ export async function GET(request: NextRequest) {
       const matchingContractorIds = matchingContractors.map((c) => c._id);
 
       query.$or = [
-        { submissionReference: { $regex: escaped, $options: "i" } },
-        { provincialOffice: { $regex: escaped, $options: "i" } },
-        { "questionnaireData.organizationName": { $regex: escaped, $options: "i" } },
-        { "questionnaireData.supplierDetails.companyName": { $regex: escaped, $options: "i" } },
-        { "questionnaireData.ictadRegistrationNumber": { $regex: escaped, $options: "i" } },
-        { "questionnaireData.contactNumber": { $regex: escaped, $options: "i" } },
-        { "questionnaireData.email": { $regex: escaped, $options: "i" } },
-        { "questionnaireData.participant1.fullName": { $regex: escaped, $options: "i" } },
-        { "questionnaireData.participant1.mobileNumber": { $regex: escaped, $options: "i" } },
+        // Identifiers & Status
+        { submissionReference: searchRegex },
+        { trackingNumber: searchRegex },
+        { provincialOffice: searchRegex },
+        { status: searchRegex },
+        { category: searchRegex },
+        { formId: searchRegex },
+        { formSlug: searchRegex },
+
+        // Organization & Identification
+        { "questionnaireData.organizationName": searchRegex },
+        { "questionnaireData.supplierDetails.companyName": searchRegex },
+        { "questionnaireData.ictadRegistrationNumber": searchRegex },
+        { "questionnaireData.contactNumber": searchRegex },
+        { "questionnaireData.email": searchRegex },
+        { "questionnaireData.participantCategory": searchRegex },
+        { "questionnaireData.willParticipate": searchRegex },
+
+        // Location & Geography
+        { "questionnaireData.province": searchRegex },
+        { "questionnaireData.district": searchRegex },
+        { "questionnaireData.officeAddress": searchRegex },
+        { "questionnaireData.supplierDetails.locationAddress": searchRegex },
+        { "questionnaireData.supplierDetails.province": searchRegex },
+        { "questionnaireData.supplierDetails.district": searchRegex },
+
+        // Representative 1 Details
+        { "questionnaireData.participant1.fullName": searchRegex },
+        { "questionnaireData.participant1.mobileNumber": searchRegex },
+        { "questionnaireData.participant1.email": searchRegex },
+        { "questionnaireData.participant1.designation": searchRegex },
+
+        // Representative 2 Details
+        { "questionnaireData.participant2.fullName": searchRegex },
+        { "questionnaireData.participant2.mobileNumber": searchRegex },
+        { "questionnaireData.participant2.email": searchRegex },
+        { "questionnaireData.participant2.designation": searchRegex },
+
+        // Supplier Specific Fields
+        { "questionnaireData.supplierDetails.businessRegNumber": searchRegex },
+        { "questionnaireData.supplierDetails.supplierType": searchRegex },
+        { "questionnaireData.supplierDetails.materialsSupplied": searchRegex },
+        { "questionnaireData.supplierDetails.materialsOther": searchRegex },
+
+        // CIDA, Specialties & Experience
+        { "questionnaireData.cidaGrade": searchRegex },
+        { "questionnaireData.areasOfSpecialty": searchRegex },
+        { "questionnaireData.specialtyOther": searchRegex },
+        { "questionnaireData.generalExperience": searchRegex },
+        { "questionnaireData.mattersForDiscussion": searchRegex },
+        { "questionnaireData.mattersForDiscussionList": searchRegex },
+
         ...(matchingContractorIds.length > 0 ? [{ contractor: { $in: matchingContractorIds } }] : []),
       ];
     }

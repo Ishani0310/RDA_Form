@@ -255,16 +255,64 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // Deep multi-field search across Contractor and Questionnaire submission fields
     if (search) {
       const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = { $regex: escapedSearch, $options: "i" };
+
+      // Also search inside linked submission data
+      const matchedSubmissionContractors = await Submission.find({
+        $or: [
+          { submissionReference: searchRegex },
+          { trackingNumber: searchRegex },
+          { provincialOffice: searchRegex },
+          { "questionnaireData.organizationName": searchRegex },
+          { "questionnaireData.supplierDetails.companyName": searchRegex },
+          { "questionnaireData.ictadRegistrationNumber": searchRegex },
+          { "questionnaireData.contactNumber": searchRegex },
+          { "questionnaireData.email": searchRegex },
+          { "questionnaireData.province": searchRegex },
+          { "questionnaireData.district": searchRegex },
+          { "questionnaireData.officeAddress": searchRegex },
+          { "questionnaireData.participant1.fullName": searchRegex },
+          { "questionnaireData.participant1.mobileNumber": searchRegex },
+          { "questionnaireData.participant1.email": searchRegex },
+          { "questionnaireData.participant1.designation": searchRegex },
+          { "questionnaireData.participant2.fullName": searchRegex },
+          { "questionnaireData.participant2.mobileNumber": searchRegex },
+          { "questionnaireData.participant2.designation": searchRegex },
+          { "questionnaireData.supplierDetails.locationAddress": searchRegex },
+          { "questionnaireData.supplierDetails.materialsSupplied": searchRegex },
+          { "questionnaireData.supplierDetails.businessRegNumber": searchRegex },
+          { "questionnaireData.areasOfSpecialty": searchRegex },
+          { "questionnaireData.cidaGrade": searchRegex },
+        ],
+      })
+        .select("contractor")
+        .lean();
+
+      const matchedContractorIds = matchedSubmissionContractors
+        .map((s) => s.contractor)
+        .filter(Boolean);
+
       const searchOr = [
-        { businessName: { $regex: escapedSearch, $options: "i" } },
-        { "contactOfficer.phone": { $regex: escapedSearch, $options: "i" } },
-        { "contactOfficer.email": { $regex: escapedSearch, $options: "i" } },
-        { "contactOfficer.name": { $regex: escapedSearch, $options: "i" } },
-        { registrationNumber: { $regex: escapedSearch, $options: "i" } },
-        { businessRegistrationNumber: { $regex: escapedSearch, $options: "i" } },
+        { businessName: searchRegex },
+        { "contactOfficer.phone": searchRegex },
+        { "contactOfficer.email": searchRegex },
+        { "contactOfficer.name": searchRegex },
+        { "contactOfficer.designation": searchRegex },
+        { registrationNumber: searchRegex },
+        { businessRegistrationNumber: searchRegex },
+        { province: searchRegex },
+        { district: searchRegex },
+        { address: searchRegex },
+        { cidaGrade: searchRegex },
+        { primarySpeciality: searchRegex },
+        { secondarySpecialities: searchRegex },
+        { status: searchRegex },
+        ...(matchedContractorIds.length > 0 ? [{ _id: { $in: matchedContractorIds } }] : []),
       ];
+
       if (query.$or) {
         query.$and = [{ $or: query.$or }, { $or: searchOr }];
         delete query.$or;

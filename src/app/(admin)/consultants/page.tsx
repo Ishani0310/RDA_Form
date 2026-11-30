@@ -168,22 +168,39 @@ function ConsultantRegistryContent() {
         if (!prov.includes(selectedProvince.toLowerCase())) return false;
       }
 
-      // Search keyword filter
+      // Deep multi-field search keyword filter across ALL consultant details
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
         const phone = (q.contactNumber || q.participant1?.mobileNumber || "").toLowerCase();
         const email = (q.email || q.participant1?.email || "").toLowerCase();
         const ref = (s.ref || "").toLowerCase();
         const p1 = (q.participant1?.fullName || "").toLowerCase();
+        const p1Desig = (q.participant1?.designation || "").toLowerCase();
         const specialties = (q.areasOfSpecialty || []).join(" ").toLowerCase();
+        const specOther = (q.specialtyOther || "").toLowerCase();
+        const bodies = ((q as any).professionalBodies || (q as any).consultantBodies || "").toLowerCase();
+        const matters = (q.mattersForDiscussionList || []).join(" ").toLowerCase() + " " + (q.mattersForDiscussion || "").toLowerCase();
+        const declarant = ((q as any).declarantName || (q as any).declarantDesignation || "").toLowerCase();
+        const regNo = (s.regNo || "").toLowerCase();
+        const district = (q.district || "").toLowerCase();
+        const address = ((q as any).officeAddress || (q as any).address || "").toLowerCase();
 
         const match =
           orgName.includes(term) ||
           phone.includes(term) ||
           email.includes(term) ||
           ref.includes(term) ||
+          regNo.includes(term) ||
           p1.includes(term) ||
-          specialties.includes(term);
+          p1Desig.includes(term) ||
+          specialties.includes(term) ||
+          specOther.includes(term) ||
+          bodies.includes(term) ||
+          matters.includes(term) ||
+          declarant.includes(term) ||
+          prov.includes(term) ||
+          district.includes(term) ||
+          address.includes(term);
 
         if (!match) return false;
       }
