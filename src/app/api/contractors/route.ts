@@ -89,6 +89,10 @@ export async function GET(request: NextRequest) {
     try {
       const activeSubs = await Submission.find({
         status: { $in: ["Submitted", "Under_Review", "Verified", "Draft"] },
+        formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] },
+        formSlug: { $nin: ["supplier", "consultant", "consultor", "form3"] },
+        submissionReference: { $not: /^Consultant-/i },
+        "questionnaireData.participantCategory": { $ne: "Consultant" },
         isDemoRecord: false,
       })
         .select("_id contractor status submissionReference provincialOffice questionnaireData createdAt updatedAt")
@@ -127,15 +131,24 @@ export async function GET(request: NextRequest) {
     // 4. Build Filter Query with Strict Whitelist
     const query: Record<string, unknown> = {};
 
-    // Exclude records originating ONLY from the new supplier form (Form 2 / RDA-SUPPLIER-Q)
-    // All Form 1 submissions (contractors, suppliers, government officers) are 100% included in Contractor Registry
-    const newForm2Subs = await Submission.find({
-      formId: "RDA-SUPPLIER-Q",
+    // Exclude records originating from Form 2 (RDA-SUPPLIER-Q) AND Form 3 (RDA-CONSULTANT-Q)
+    // Form 3 belongs strictly in Consultant Registry (/consultants) and Data Submissions (/submissions)
+    const nonContractorSubs = await Submission.find({
+      $or: [
+        { formId: "RDA-SUPPLIER-Q" },
+        { formSlug: "supplier" },
+        { formId: "RDA-CONSULTANT-Q" },
+        { formSlug: "consultant" },
+        { formSlug: "consultor" },
+        { formSlug: "form3" },
+        { submissionReference: { $regex: /^Consultant-/i } },
+        { "questionnaireData.participantCategory": "Consultant" },
+      ],
     })
       .select("contractor")
       .lean();
 
-    const excludedContractorIds = newForm2Subs.map((s) => s.contractor).filter(Boolean);
+    const excludedContractorIds = nonContractorSubs.map((s) => s.contractor).filter(Boolean);
 
     // Only contractors who have an active submission/draft are valid in the registry
     const allValidContractorIds = await Submission.distinct("contractor");
