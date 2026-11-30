@@ -287,7 +287,7 @@ export async function GET(request: NextRequest) {
     // -------------------------------------------------------------------------
     const recentDocs = await Submission.find(submittedBaseMatch)
       .populate("contractor", "businessName registrationNumber cidaGrade province contactOfficer")
-      .sort({ createdAt: -1 })
+      .sort({ submittedAt: -1, updatedAt: -1, createdAt: -1 })
       .limit(10)
       .lean();
 
@@ -322,6 +322,16 @@ export async function GET(request: NextRequest) {
         if (q.participant2?.fullName?.trim()) participantCount += 1;
       }
 
+      const actualSubmissionDate = doc.submittedAt
+        ? new Date(doc.submittedAt).toLocaleDateString("en-GB")
+        : doc.updatedAt
+        ? new Date(doc.updatedAt).toLocaleDateString("en-GB")
+        : doc.createdAt
+        ? new Date(doc.createdAt).toLocaleDateString("en-GB")
+        : "Recent";
+
+      const effectiveTimestamp = doc.submittedAt || doc.updatedAt || doc.createdAt || new Date();
+
       return {
         id: doc._id.toString(),
         ref: doc.submissionReference,
@@ -331,8 +341,8 @@ export async function GET(request: NextRequest) {
         email,
         workshopAttendance: attendance,
         participantCount,
-        submissionDate: doc.createdAt ? new Date(doc.createdAt).toLocaleDateString("en-GB") : "Recent",
-        createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : new Date().toISOString(),
+        submissionDate: actualSubmissionDate,
+        createdAt: new Date(effectiveTimestamp).toISOString(),
         provincialOffice: doc.provincialOffice,
         status: doc.status,
         isViewed: Boolean(doc.isViewed),
