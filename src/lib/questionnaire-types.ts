@@ -7,7 +7,7 @@
 
 export type WorkshopAttendanceChoice = "Yes" | "No";
 
-export type ParticipantCategory = "Contractor" | "Supplier" | "Government Officer";
+export type ParticipantCategory = "Contractor" | "Supplier" | "Government Officer" | "Consultant";
 
 export interface WorkshopParticipant {
   fullName: string;

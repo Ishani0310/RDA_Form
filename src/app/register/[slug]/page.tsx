@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, use } from "react";
 import RegisterPage from "../page";
+import ConsultantRegistrationForm from "@/components/forms/ConsultantRegistrationForm";
 import {
   Building2,
   Phone,
@@ -446,6 +447,11 @@ export default function DynamicRegistrationPage({ params }: DynamicRegistrationP
   // If the slug is 'contractor', strictly preserve and render Form 1
   if (slug === "contractor" || !slug) {
     return <RegisterPage />;
+  }
+
+  // If the slug is 'consultant', 'consultor', or 'form3', render Form 3
+  if (slug === "consultant" || slug === "consultor" || slug === "form3" || slug === "form-3") {
+    return <ConsultantRegistrationForm />;
   }
 
   return <CustomFormRegistrationPortal slug={slug} />;

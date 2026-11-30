@@ -224,6 +224,23 @@ export async function GET(request: NextRequest) {
           .lean();
         const supIds = supSubs.map((s) => s.contractor).filter(Boolean);
         query._id = { $in: supIds };
+      } else if (category === "Consultant") {
+        const consSubs = await Submission.find({
+          $or: [
+            { "questionnaireData.participantCategory": "Consultant" },
+            { formId: "RDA-CONSULTANT-Q" },
+            { formSlug: "consultant" },
+            { formSlug: "consultor" },
+            { submissionReference: { $regex: /^Consultant-/i } },
+          ],
+        })
+          .select("contractor")
+          .lean();
+        const consIds = consSubs.map((s) => s.contractor).filter(Boolean);
+        query.$or = [
+          { primarySpeciality: { $regex: /consult/i } },
+          { _id: { $in: consIds } },
+        ];
       } else if (category === "Contractor") {
         const conSubs = await Submission.find({
           "questionnaireData.participantCategory": "Contractor",

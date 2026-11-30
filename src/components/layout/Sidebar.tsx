@@ -8,6 +8,7 @@ import {
   Building2,
   FileCheck2,
   Truck,
+  Briefcase,
   QrCode,
   BarChart3,
   Users2,
@@ -47,6 +48,12 @@ export const navItems = [
     name: "Supplier Submissions",
     href: "/supplier-submissions",
     icon: Truck,
+    badge: null,
+  },
+  {
+    name: "Consultant Registry",
+    href: "/consultants",
+    icon: Briefcase,
     badge: null,
   },
   {

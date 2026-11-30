@@ -151,6 +151,52 @@ export async function generateSupplierRegistrationReference(
 }
 
 /**
+ * Generate permanent registration reference number for Form 3 (Consultant Registration)
+ * Format: Consultant-YYYY-XXXX (e.g. Consultant-2026-0001)
+ */
+export async function generateConsultantRegistrationReference(
+  year: number = new Date().getFullYear()
+): Promise<string> {
+  await connectToDatabase();
+  const prefix = `Consultant-${year}-`;
+
+  const highestSub = await Submission.findOne(
+    { submissionReference: { $regex: new RegExp(`^${prefix}\\d+`, "i") } },
+    { submissionReference: 1 }
+  )
+    .sort({ submissionReference: -1 })
+    .lean();
+
+  let nextSeq = 1;
+  if (highestSub?.submissionReference) {
+    const parts = highestSub.submissionReference.split("-");
+    const numPart = parseInt(parts[parts.length - 1], 10);
+    if (!isNaN(numPart)) {
+      nextSeq = numPart + 1;
+    }
+  } else {
+    const count = await Submission.countDocuments({
+      $or: [
+        { formId: "RDA-CONSULTANT-Q" },
+        { formSlug: "consultant" },
+        { formSlug: "consultor" },
+        { "questionnaireData.participantCategory": "Consultant" },
+      ],
+    });
+    nextSeq = count + 1;
+  }
+
+  while (true) {
+    const candidate = `${prefix}${String(nextSeq).padStart(4, "0")}`;
+    const exists = await Submission.exists({ submissionReference: candidate });
+    if (!exists) {
+      return candidate;
+    }
+    nextSeq++;
+  }
+}
+
+/**
  * Initialize a new draft or update an existing progress draft using a secure resume token
  */
 export async function saveOrUpdateDraft(
@@ -559,10 +605,17 @@ export async function saveOrUpdateDraft(
   const effectiveFormId = activePublished?.code || (payload.formId || DEFAULT_QUESTIONNAIRE_CODE);
   const effectiveFormSlug = activePublished?.slug || (payload.formSlug || "contractor");
   const isSupplierForm = effectiveFormId === "RDA-SUPPLIER-Q" || effectiveFormSlug === "supplier";
+  const isConsultantForm =
+    effectiveFormId === "RDA-CONSULTANT-Q" ||
+    effectiveFormSlug === "consultant" ||
+    effectiveFormSlug === "consultor" ||
+    payload.questionnaireData?.participantCategory === "Consultant";
 
   // Generate permanent registration reference number (retained through full lifecycle)
   const permanentRef = isSupplierForm
     ? await generateSupplierRegistrationReference(new Date().getFullYear())
+    : isConsultantForm
+    ? await generateConsultantRegistrationReference(new Date().getFullYear())
     : await generatePermanentRegistrationReference(new Date().getFullYear());
 
   const submission = await Submission.create({
@@ -1172,12 +1225,30 @@ export async function submitDirectDeclaration(
   let cidaGrade = "Pending";
 
   const isNewForm2 = targetFormCode === "RDA-SUPPLIER-Q" || targetFormSlug === "supplier";
+  const isConsultantForm =
+    targetFormCode === "RDA-CONSULTANT-Q" ||
+    targetFormSlug === "consultant" ||
+    targetFormSlug === "consultor" ||
+    targetFormSlug === "form3" ||
+    normalizedQ.participantCategory === "Consultant";
 
   if (isNewForm2) {
     if (normalizedQ.organizationName) businessName = normalizedQ.organizationName.trim();
     const supType = normalizedQ.supplierType || rawQ.supplierType || "Material";
     primarySpeciality = `${supType} Supplier`;
     registrationNumber = `SUP-${Date.now().toString().slice(-6)}`;
+  } else if (isConsultantForm) {
+    if (normalizedQ.organizationName) businessName = normalizedQ.organizationName.trim();
+    primarySpeciality =
+      (typeof (normalizedQ as any).consultancySpecialty === "string" ? (normalizedQ as any).consultancySpecialty : "") ||
+      (Array.isArray(normalizedQ.areasOfSpecialty) && normalizedQ.areasOfSpecialty.length > 0
+        ? normalizedQ.areasOfSpecialty.join(", ")
+        : "Consultancy Services");
+    registrationNumber =
+      typeof (normalizedQ as any).consultantRegNumber === "string"
+        ? (normalizedQ as any).consultantRegNumber
+        : `CON-${Date.now().toString().slice(-6)}`;
+    cidaGrade = "Consultant";
   } else if (normalizedQ.participantCategory === "Supplier") {
     if (normalizedQ.supplierDetails?.companyName) businessName = normalizedQ.supplierDetails.companyName.trim();
     if (normalizedQ.supplierDetails?.province) province = normalizedQ.supplierDetails.province.trim();
@@ -1225,6 +1296,8 @@ export async function submitDirectDeclaration(
   const [permanentRef, activePublished, duplicateCheck, duplicateEmailCheck] = await Promise.all([
     isNewForm2
       ? generateSupplierRegistrationReference(new Date().getFullYear())
+      : isConsultantForm
+      ? generateConsultantRegistrationReference(new Date().getFullYear())
       : generatePermanentRegistrationReference(new Date().getFullYear()),
     getCachedPublishedQuestionnaire(targetFormCode),
     normalizedQ.participantCategory === "Contractor" && registrationNumber && !registrationNumber.startsWith("REG-")
@@ -1235,7 +1308,9 @@ export async function submitDirectDeclaration(
         status: { $in: ["Submitted", "Under_Review", "Verified"] },
         ...(isNewForm2
           ? { $or: [{ formId: "RDA-SUPPLIER-Q" }, { formSlug: "supplier" }] }
-          : { formId: { $ne: "RDA-SUPPLIER-Q" } }),
+          : isConsultantForm
+          ? { $or: [{ formId: "RDA-CONSULTANT-Q" }, { formSlug: "consultant" }] }
+          : { formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] } }),
         $or: [
           { "questionnaireData.email": candidateEmail },
           { "questionnaireData.participant1.email": candidateEmail },
@@ -1306,9 +1381,10 @@ export async function submitDirectDeclaration(
         contactOfficer,
         status: "Pending_Review",
         metadata: {
-          formId: isNewForm2 ? "RDA-SUPPLIER-Q" : "RDA-ICDP-CONTRACTOR-Q",
-          formSlug: isNewForm2 ? "supplier" : "contractor",
+          formId: isNewForm2 ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : "RDA-ICDP-CONTRACTOR-Q",
+          formSlug: isNewForm2 ? "supplier" : isConsultantForm ? "consultant" : "contractor",
           isNewSupplierForm: isNewForm2,
+          isConsultantForm,
         },
         isDemoRecord: false,
       });
@@ -1365,9 +1441,10 @@ export async function submitDirectDeclaration(
         contactOfficer,
         status: "Pending_Review",
         metadata: {
-          formId: isNewForm2 ? "RDA-SUPPLIER-Q" : "RDA-ICDP-CONTRACTOR-Q",
-          formSlug: isNewForm2 ? "supplier" : "contractor",
+          formId: isNewForm2 ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : "RDA-ICDP-CONTRACTOR-Q",
+          formSlug: isNewForm2 ? "supplier" : isConsultantForm ? "consultant" : "contractor",
           isNewSupplierForm: isNewForm2,
+          isConsultantForm,
         },
         isDemoRecord: false,
       }),
@@ -1378,9 +1455,13 @@ export async function submitDirectDeclaration(
         provincialOffice: province,
         status: "Submitted",
         submittedAt,
-        schemaVersion: isNewForm2 ? "1.0.0-supplier-form" : (activePublished?.version || "2.0.0-official-form"),
-        formId: isNewForm2 ? "RDA-SUPPLIER-Q" : "RDA-ICDP-CONTRACTOR-Q",
-        formSlug: isNewForm2 ? "supplier" : "contractor",
+        schemaVersion: isNewForm2
+          ? "1.0.0-supplier-form"
+          : isConsultantForm
+          ? "1.0.0-consultant-form"
+          : (activePublished?.version || "2.0.0-official-form"),
+        formId: isNewForm2 ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : "RDA-ICDP-CONTRACTOR-Q",
+        formSlug: isNewForm2 ? "supplier" : isConsultantForm ? "consultant" : "contractor",
         questionnaireId: activePublished?._id,
         questionnaireVersion: activePublished?.version,
         questionnaireData: normalizedQ as unknown as Record<string, unknown>,

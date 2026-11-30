@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
       const emailList = Array.from(submittedEmails);
       await Submission.deleteMany({
         status: "Draft",
-        submissionReference: { $not: /^(?:RDA-ICDP-|Supplier-)/ },
+        submissionReference: { $not: /^(?:RDA-ICDP-|Supplier-|Consultant-)/ },
         $or: [
           { "questionnaireData.email": { $in: emailList } },
           { "questionnaireData.participant1.email": { $in: emailList } },
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
 
     // Prevent duplicate draft records: If multiple drafts exist for the same company name, retain only the newest draft
     try {
-      const allDrafts = await Submission.find({ status: "Draft", submissionReference: { $not: /^(?:RDA-ICDP-|Supplier-)/ } })
+      const allDrafts = await Submission.find({ status: "Draft", submissionReference: { $not: /^(?:RDA-ICDP-|Supplier-|Consultant-)/ } })
         .select("_id contractor questionnaireData.organizationName questionnaireData.supplierDetails.companyName createdAt")
         .sort({ createdAt: -1 })
         .lean();
@@ -134,8 +134,19 @@ export async function GET(request: NextRequest) {
     if (formFilter && formFilter !== "ALL") {
       if (formFilter === "supplier" || formFilter === "RDA-SUPPLIER-Q") {
         query.formId = "RDA-SUPPLIER-Q";
+      } else if (formFilter === "consultant" || formFilter === "RDA-CONSULTANT-Q") {
+        query.$or = [
+          { formId: "RDA-CONSULTANT-Q" },
+          { formSlug: "consultant" },
+          { formSlug: "consultor" },
+          { formSlug: "form3" },
+          { "questionnaireData.participantCategory": "Consultant" },
+          { category: "Consultant" },
+          { submissionReference: { $regex: /^Consultant-/i } },
+        ];
       } else if (formFilter === "contractor" || formFilter === "RDA-ICDP-CONTRACTOR-Q") {
-        query.formId = { $ne: "RDA-SUPPLIER-Q" };
+        query.formId = { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] };
+        query.submissionReference = { $not: /^(?:Supplier-|Consultant-)/i };
       } else {
         query.formId = formFilter;
       }
@@ -152,9 +163,19 @@ export async function GET(request: NextRequest) {
     if (ref) {
       query.submissionReference = ref;
     } else {
-      // Category filter (Contractor, Supplier, Government Officer)
+      // Category filter (Contractor, Supplier, Government Officer, Consultant)
       if (category && category !== "All Categories") {
-        query["questionnaireData.participantCategory"] = category;
+        if (category === "Consultant") {
+          query.$or = [
+            { "questionnaireData.participantCategory": "Consultant" },
+            { category: "Consultant" },
+            { formId: "RDA-CONSULTANT-Q" },
+            { formSlug: "consultant" },
+            { submissionReference: { $regex: /^Consultant-/i } },
+          ];
+        } else {
+          query["questionnaireData.participantCategory"] = category;
+        }
       }
 
       // Workshop Attendance filter (Yes, No)
@@ -266,8 +287,19 @@ export async function GET(request: NextRequest) {
     if (formFilter && formFilter !== "ALL") {
       if (formFilter === "supplier" || formFilter === "RDA-SUPPLIER-Q") {
         baseQueryNoStatus.formId = "RDA-SUPPLIER-Q";
+      } else if (formFilter === "consultant" || formFilter === "RDA-CONSULTANT-Q") {
+        baseQueryNoStatus.$or = [
+          { formId: "RDA-CONSULTANT-Q" },
+          { formSlug: "consultant" },
+          { formSlug: "consultor" },
+          { formSlug: "form3" },
+          { "questionnaireData.participantCategory": "Consultant" },
+          { category: "Consultant" },
+          { submissionReference: { $regex: /^Consultant-/i } },
+        ];
       } else if (formFilter === "contractor" || formFilter === "RDA-ICDP-CONTRACTOR-Q") {
-        baseQueryNoStatus.formId = { $ne: "RDA-SUPPLIER-Q" };
+        baseQueryNoStatus.formId = { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] };
+        baseQueryNoStatus.submissionReference = { $not: /^(?:Supplier-|Consultant-)/i };
       } else {
         baseQueryNoStatus.formId = formFilter;
       }
@@ -330,6 +362,8 @@ export async function GET(request: NextRequest) {
           s.questionnaireData?.participantCategory ||
           (s.formSlug === "supplier" || s.formId === "RDA-SUPPLIER-Q"
             ? "Supplier"
+            : s.formSlug === "consultant" || s.formSlug === "consultor" || s.formId === "RDA-CONSULTANT-Q" || s.submissionReference?.startsWith("Consultant-")
+            ? "Consultant"
             : s.contractor?.primarySpeciality ? "Contractor" : "General"),
         isViewed: Boolean(s.isViewed),
         viewedAt: s.viewedAt ? new Date(s.viewedAt).toLocaleDateString("en-GB") : null,
