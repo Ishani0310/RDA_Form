@@ -265,16 +265,67 @@ const SUBMISSION_PDF_CSS = `
       page-break-after: always;
       break-after: page;
     }
+    body.batch-mode {
+      background: #cbd5e1;
+      padding-bottom: 36px;
+    }
+    .batch-mode .print-bar {
+      border-radius: 0;
+      margin-bottom: 0;
+    }
+    .sheet-label {
+      max-width: 840px;
+      margin: 22px auto 6px auto;
+      padding: 4px 12px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.3px;
+    }
+    .pdf-page-sheet {
+      max-width: 840px;
+      margin: 0 auto 24px auto;
+      background: #ffffff;
+      padding: 20px 24px;
+      border: 1px solid #94a3b8;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+      border-radius: 4px;
+    }
+    .batch-mode .pdf-page-sheet .doc-container {
+      max-width: 100%;
+      padding: 0;
+    }
     @media print {
       .no-print {
         display: none !important;
       }
-      body {
-        padding: 0;
+      body,
+      body.batch-mode {
+        background: #ffffff !important;
+        padding: 0 !important;
       }
       .doc-container {
         padding: 0;
         max-width: 100%;
+      }
+      .pdf-page-sheet {
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .pdf-page-sheet.last-sheet {
+        page-break-after: auto !important;
+        break-after: auto !important;
       }
     }
 `;
@@ -940,8 +991,19 @@ export function generateAllSubmissionsPdfHtml(
     .join("");
 
   const allFormsHtml = submissions
-    .map((sub) => generateSubmissionBodyHtml(sub))
-    .join('\n<div class="page-break"></div>\n');
+    .map((sub, idx) => {
+      const isLast = idx === submissions.length - 1;
+      const statusTag = sub.status === "Draft" ? "DRAFT" : "SUBMITTED";
+      return `
+  <div class="no-print sheet-label">
+    <span>FORM ${idx + 1} OF ${totalCount} &bull; ${escapeHtml(sub.contractor)} (${escapeHtml(sub.ref)})</span>
+    <span>${statusTag}</span>
+  </div>
+  <div class="pdf-page-sheet ${isLast ? "last-sheet" : ""}">
+    ${generateSubmissionBodyHtml(sub)}
+  </div>`;
+    })
+    .join("\n");
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -952,7 +1014,7 @@ export function generateAllSubmissionsPdfHtml(
     ${SUBMISSION_PDF_CSS}
   </style>
 </head>
-<body>
+<body class="batch-mode">
   <div class="no-print print-bar">
     <div>
       <strong style="font-size: 14px;">ROAD DEVELOPMENT AUTHORITY &bull; ALL FORMS MASTER PDF</strong>
@@ -966,7 +1028,12 @@ export function generateAllSubmissionsPdfHtml(
     </div>
   </div>
 
-  <!-- Master Cover & Index Sheet -->
+  <!-- Master Cover & Index Sheet (Separate Page 1) -->
+  <div class="no-print sheet-label">
+    <span>COVER &amp; EXECUTIVE INDEX SHEET &bull; ${totalCount} FORMS INCLUDED</span>
+    <span>PAGE 1</span>
+  </div>
+  <div class="pdf-page-sheet">
   <div class="doc-container">
     <table class="header-table">
       <tr>
@@ -1023,10 +1090,9 @@ export function generateAllSubmissionsPdfHtml(
       </div>
     </div>
   </div>
+  </div>
 
-  <div class="page-break"></div>
-
-  <!-- Every Full Form (Drafts + Submitted) -->
+  <!-- Every Full Form on Its Own Separate Page (Drafts + Submitted) -->
   ${allFormsHtml}
 </body>
 </html>`;

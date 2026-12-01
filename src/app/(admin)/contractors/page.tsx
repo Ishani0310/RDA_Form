@@ -251,6 +251,15 @@ export default function ContractorsPage() {
     table.data-table th { background: #f1f5f9; font-weight: 700; color: #334155; }
     .footer-stamp { border-top: 1px dashed #cbd5e1; margin-top: 15px; padding-top: 8px; font-size: 7.5pt; color: #64748b; display: flex; justify-content: space-between; }
     .page-break { page-break-after: always; break-after: page; }
+    body.batch-mode { background: #cbd5e1; padding-bottom: 36px; }
+    .sheet-label { max-width: 820px; margin: 22px auto 6px auto; padding: 4px 12px; background: #0b1f3a; color: #fff; font-size: 11px; font-weight: 700; border-radius: 6px; display: flex; justify-content: space-between; align-items: center; }
+    .pdf-page-sheet { max-width: 820px; margin: 0 auto 24px auto; background: #ffffff; padding: 20px 24px; border: 1px solid #94a3b8; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14); border-radius: 4px; }
+    .batch-mode .pdf-page-sheet .doc-container { padding: 0; max-width: 100%; }
+    @media print {
+      body.batch-mode { background: #ffffff !important; padding: 0 !important; }
+      .pdf-page-sheet { max-width: 100% !important; margin: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; border-radius: 0 !important; page-break-after: always !important; break-after: page !important; }
+      .pdf-page-sheet.last-sheet { page-break-after: auto !important; break-after: auto !important; }
+    }
   `;
 
   const buildContractorProfileContainerHtml = (c: ContractorItem): string => {
@@ -823,8 +832,22 @@ export default function ContractorsPage() {
         .join("");
 
       const allFormsHtml = list
-        .map((c) => buildContractorProfileContainerHtml(c))
-        .join('\n<div class="page-break"></div>\n');
+        .map((c, idx) => {
+          const isLast = idx === list.length - 1;
+          const isDraft =
+            c.submissionStatus === "Draft" ||
+            c.status === "Draft" ||
+            c.registrationNumber?.startsWith("DFT-");
+          return `
+  <div class="no-print sheet-label">
+    <span>FORM ${idx + 1} OF ${list.length} &bull; ${escapeHtml(c.businessName)}</span>
+    <span>${isDraft ? "DRAFT" : "SUBMITTED"}</span>
+  </div>
+  <div class="pdf-page-sheet ${isLast ? "last-sheet" : ""}">
+    ${buildContractorProfileContainerHtml(c)}
+  </div>`;
+        })
+        .join("\n");
 
       const html = `<!DOCTYPE html>
 <html>
@@ -833,7 +856,7 @@ export default function ContractorsPage() {
   <title>RDA Contractor Registry - All Forms Master PDF (Drafts & Submitted)</title>
   <style>${CONTRACTOR_PROFILE_CSS}</style>
 </head>
-<body>
+<body class="batch-mode">
   <div class="no-print print-bar">
     <div>
       <strong style="font-size: 13px;">ROAD DEVELOPMENT AUTHORITY &bull; ALL CONTRACTOR FORMS MASTER PDF</strong>
@@ -845,6 +868,11 @@ export default function ContractorsPage() {
     </div>
   </div>
 
+  <div class="no-print sheet-label">
+    <span>COVER &amp; EXECUTIVE INDEX SHEET &bull; ${list.length} FORMS INCLUDED</span>
+    <span>PAGE 1</span>
+  </div>
+  <div class="pdf-page-sheet">
   <div class="doc-container">
     <table class="header-table">
       <tr>
@@ -901,8 +929,7 @@ export default function ContractorsPage() {
       <span>Compiled: ${new Date().toLocaleString("en-GB")}</span>
     </div>
   </div>
-
-  <div class="page-break"></div>
+  </div>
 
   ${allFormsHtml}
 </body>

@@ -349,6 +349,12 @@ const FORM_PDF_CSS = `
       padding: 0;
       margin: 0;
       max-width: 100%;
+      page-break-after: always;
+      break-after: page;
+    }
+    .form-sheet:last-of-type {
+      page-break-after: auto;
+      break-after: auto;
     }
   }
 `;
