@@ -27,6 +27,7 @@ import {
   Printer,
   Scale,
   Trash2,
+  FileSpreadsheet,
 } from "lucide-react";
 
 interface ContractorItem {
@@ -114,8 +115,9 @@ export default function ContractorsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteAlert, setDeleteAlert] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
-  // PDF Export State
+  // Export States
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   const handleConfirmDelete = async () => {
     if (!contractorToDelete) return;
@@ -726,19 +728,127 @@ export default function ContractorsPage() {
     window.open(url, "_blank");
   };
 
+  const fetchAllMatchingContractors = async (): Promise<ContractorItem[]> => {
+    const params = new URLSearchParams();
+    params.set("all", "true");
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    if (selectedAttendance) params.set("attendance", selectedAttendance);
+    if (selectedCategory) params.set("category", selectedCategory);
+    if (selectedStatus) params.set("status", selectedStatus);
+
+    const res = await fetch(`/api/contractors?${params.toString()}`);
+    const result = await res.json();
+    return res.ok && result.success && Array.isArray(result.data) ? result.data : contractors;
+  };
+
+  const handleExportRegistryExcel = async () => {
+    try {
+      setIsExportingExcel(true);
+      const list = await fetchAllMatchingContractors();
+
+      if (list.length === 0) {
+        alert("No contractor records available to export.");
+        return;
+      }
+
+      const headers = [
+        "#",
+        "Organization / Company / Institution Name",
+        "Registration / ICTAD No",
+        "Category",
+        "CIDA Grade",
+        "Primary Speciality",
+        "Contact Officer Name",
+        "Designation",
+        "Contact Number",
+        "Email Address",
+        "Participate or Not",
+        "Draft / Submit",
+        "Review Status",
+        "Created Date",
+      ];
+
+      const csvCell = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+
+      const rows = list.map((c, index) => {
+        const q = c.questionnaireData || {};
+        const isParticipating =
+          c.willParticipate === "Yes" ||
+          (c.willParticipate !== "No" && c.primarySpeciality !== "Non-Attendee");
+
+        const isDraft =
+          c.submissionStatus === "Draft" ||
+          c.status === "Draft" ||
+          c.registrationNumber?.startsWith("DFT-");
+
+        const phone =
+          c.contactOfficer?.phone &&
+          c.contactOfficer.phone !== "+94 11 000 0000" &&
+          c.contactOfficer.phone !== "N/A"
+            ? c.contactOfficer.phone
+            : "—";
+
+        const email =
+          c.contactOfficer?.email &&
+          c.contactOfficer.email !== "contact@contractor.lk" &&
+          c.contactOfficer.email !== "contact@rda.gov.lk" &&
+          c.contactOfficer.email !== "N/A"
+            ? c.contactOfficer.email
+            : "—";
+
+        const regNo =
+          c.registrationNumber &&
+          !c.registrationNumber.startsWith("DFT-") &&
+          !c.registrationNumber.startsWith("REG-") &&
+          c.registrationNumber !== "Not Registered"
+            ? c.registrationNumber
+            : q.ictadRegistrationNumber || "—";
+
+        const category = q.participantCategory || c.participantCategory || "General";
+        const cidaGrade = q.cidaGrade || (c.cidaGrade && c.cidaGrade !== "Pending" ? c.cidaGrade : "—");
+        const createdDate = c.createdAt ? new Date(c.createdAt).toLocaleDateString("en-GB") : "—";
+
+        return [
+          index + 1,
+          c.businessName || "—",
+          regNo,
+          category,
+          cidaGrade,
+          c.primarySpeciality || "—",
+          c.contactOfficer?.name || q.participant1?.fullName || "—",
+          c.contactOfficer?.designation || q.participant1?.designation || "—",
+          phone,
+          email,
+          isParticipating ? "Yes" : "No",
+          isDraft ? "Draft" : "Submitted",
+          c.status || "—",
+          createdDate,
+        ]
+          .map(csvCell)
+          .join(",");
+      });
+
+      const csvContent = "\uFEFF" + [headers.map(csvCell).join(","), ...rows].join("\r\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `RDA_Contractor_Registry_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch {
+      alert("Failed to export Contractor Registry to Excel. Please try again.");
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   const handleExportRegistryPdf = async () => {
     try {
       setIsExportingPdf(true);
-      const params = new URLSearchParams();
-      params.set("all", "true");
-      if (debouncedSearch) params.set("search", debouncedSearch);
-      if (selectedAttendance) params.set("attendance", selectedAttendance);
-      if (selectedCategory) params.set("category", selectedCategory);
-      if (selectedStatus) params.set("status", selectedStatus);
-
-      const res = await fetch(`/api/contractors?${params.toString()}`);
-      const result = await res.json();
-      const list: ContractorItem[] = res.ok && result.success && Array.isArray(result.data) ? result.data : contractors;
+      const list = await fetchAllMatchingContractors();
 
       const escapeHtml = (str: string | number | null | undefined): string => {
         if (str === null || str === undefined) return "";
@@ -951,7 +1061,7 @@ export default function ContractorsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={() => fetchContractors()}
@@ -961,6 +1071,17 @@ export default function ContractorsPage() {
           >
             <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportRegistryExcel}
+            disabled={isExportingExcel}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg shadow-sm transition-all disabled:opacity-50"
+            title="Download organizations list as Excel (.csv) file"
+          >
+            <FileSpreadsheet className={`w-3.5 h-3.5 text-emerald-700 ${isExportingExcel ? "animate-bounce" : ""}`} />
+            <span>{isExportingExcel ? "Exporting Excel..." : "Download as Excel"}</span>
           </button>
 
           <button
