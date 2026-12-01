@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Truck,
   Search,
@@ -50,6 +51,7 @@ interface SupplierSubmissionRecord {
     [key: string]: any;
   };
   createdAt?: string;
+  updatedAt?: string;
   submittedAt?: string | null;
 }
 
@@ -69,19 +71,23 @@ function formatDisplayDate(val: any): string {
   return "—";
 }
 
-export default function SupplierSubmissionsPage() {
+function SupplierSubmissionsContent() {
+  const searchParams = useSearchParams();
+  const refQuery = searchParams.get("ref");
+
   const [submissions, setSubmissions] = useState<SupplierSubmissionRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
   const [selectedRecord, setSelectedRecord] = useState<SupplierSubmissionRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<SupplierSubmissionRecord | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
-  // Fetch only supplier form submissions
-  const fetchRecords = useCallback(async () => {
-    setLoading(true);
+  // Fetch all Form 2 supplier form records (both Drafts & Submitted)
+  const fetchRecords = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/submissions?formId=RDA-SUPPLIER-Q&formFilter=RDA-SUPPLIER-Q&limit=5000&status=submitted");
+      const res = await fetch("/api/submissions?formId=RDA-SUPPLIER-Q&formFilter=RDA-SUPPLIER-Q&limit=5000");
       if (!res.ok) throw new Error("Failed to load supplier records");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -90,20 +96,47 @@ export default function SupplierSubmissionsPage() {
     } catch (err) {
       console.error("Error fetching supplier submissions:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     fetchRecords();
+    const interval = setInterval(() => fetchRecords(true), 15000);
+    const onFocus = () => fetchRecords(true);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [fetchRecords]);
 
-  // Clean records (filter search)
-  const filteredRecords = useMemo(() => {
+  // Base valid Form 2 records
+  const form2Records = useMemo(() => {
     return submissions.filter((s) => {
-      if (s.ref?.startsWith("DFT-") || s.status === "Draft") return false;
+      if (s.ref?.startsWith("DFT-") && s.status === "Draft" && s.formId !== "RDA-SUPPLIER-Q") return false;
       // Strictly ONLY display Form 2 (RDA-SUPPLIER-Q) records - never Form 1
       if (s.formId !== "RDA-SUPPLIER-Q" && s.formSlug !== "supplier") return false;
+      return true;
+    });
+  }, [submissions]);
+
+  const statusCounts = useMemo(() => {
+    let submitted = 0;
+    let draft = 0;
+    for (const r of form2Records) {
+      if (r.status === "Draft") draft++;
+      else submitted++;
+    }
+    return { all: form2Records.length, submitted, draft };
+  }, [form2Records]);
+
+  // Clean records (filter status + search)
+  const filteredRecords = useMemo(() => {
+    return form2Records.filter((s) => {
+      if (statusFilter === "DRAFT" && s.status !== "Draft") return false;
+      if (statusFilter === "SUBMITTED" && s.status === "Draft") return false;
+
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
 
@@ -142,7 +175,7 @@ export default function SupplierSubmissionsPage() {
 
       return true;
     });
-  }, [submissions, searchTerm]);
+  }, [form2Records, statusFilter, searchTerm]);
 
   // Download as Excel (.csv with UTF-8 BOM)
   const handleDownloadExcel = () => {
@@ -272,7 +305,7 @@ export default function SupplierSubmissionsPage() {
             </button>
             <button
               type="button"
-              onClick={fetchRecords}
+              onClick={() => fetchRecords()}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors shadow-xs"
             >
@@ -300,16 +333,38 @@ export default function SupplierSubmissionsPage() {
       </div>
 
       {/* Summary KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
           <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
-            Total Supplier Submissions
+            Total Supplier Filings
           </span>
           <span className="text-2xl font-black text-slate-900 mt-1 block">
-            {filteredRecords.length}
+            {statusCounts.all}
           </span>
           <span className="text-[11px] text-slate-400 mt-0.5 block">
-            Recorded from Supplier Registration Portal
+            All Form 2 records
+          </span>
+        </div>
+        <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[10px] uppercase font-bold text-emerald-700 tracking-wider block">
+            Submitted Suppliers
+          </span>
+          <span className="text-2xl font-black text-emerald-950 mt-1 block">
+            {statusCounts.submitted}
+          </span>
+          <span className="text-[11px] text-emerald-700/80 mt-0.5 block">
+            Finalized submissions
+          </span>
+        </div>
+        <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[10px] uppercase font-bold text-amber-800 tracking-wider block">
+            Active Drafts (Started)
+          </span>
+          <span className="text-2xl font-black text-amber-950 mt-1 block">
+            {statusCounts.draft}
+          </span>
+          <span className="text-[11px] text-amber-800/80 mt-0.5 block">
+            Currently filling Form 2
           </span>
         </div>
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
@@ -328,22 +383,48 @@ export default function SupplierSubmissionsPage() {
             Active public registration route
           </span>
         </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
-          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider block">
-            Registry Scope
-          </span>
-          <span className="text-xs font-bold text-slate-800 mt-2 block">
-            Independent Supplier Directory
-          </span>
-          <span className="text-[11px] text-slate-400 block mt-0.5">
-            Separated from Contractor Registry &amp; Analytics
-          </span>
-        </div>
       </div>
 
-      {/* Search Input */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-xs">
-        <div className="relative">
+      {/* Status Filter Tabs & Search Input */}
+      <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("ALL")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === "ALL"
+                ? "bg-purple-900 text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            All ({statusCounts.all})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("SUBMITTED")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === "SUBMITTED"
+                ? "bg-emerald-700 text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Submitted ({statusCounts.submitted})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("DRAFT")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === "DRAFT"
+                ? "bg-amber-700 text-white shadow-xs"
+                : "bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100"
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Drafts ({statusCounts.draft})</span>
+          </button>
+        </div>
+
+        <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -401,14 +482,25 @@ export default function SupplierSubmissionsPage() {
               ) : (
                 filteredRecords.map((s, idx) => {
                   const q = s.questionnaireData || {};
-                  const orgName = s.contractor || q.organizationName || "—";
-                  const supType = s.supplierType || q.supplierType || "Material";
+                  const isDraft = s.status === "Draft";
+                  const isHighlighted = Boolean(refQuery && s.ref?.toLowerCase() === refQuery.toLowerCase());
+                  const orgName = s.contractor || q.organizationName || (q.email ? `Draft (${q.email})` : "—");
+                  const supType = s.supplierType || q.supplierType || (isDraft ? "In Progress" : "Material");
                   const phone = q.contactNumber || "—";
                   const email = q.email || "—";
-                  const subDate = formatDisplayDate(s.submittedAt || s.createdAt);
+                  const subDate = formatDisplayDate(isDraft ? (s.updatedAt || s.createdAt) : (s.submittedAt || s.createdAt));
 
                   return (
-                    <tr key={s.id || idx} className="hover:bg-purple-50/40 transition-colors">
+                    <tr
+                      key={s.id || idx}
+                      className={`transition-colors ${
+                        isHighlighted
+                          ? "bg-amber-50/70 font-semibold"
+                          : isDraft
+                          ? "bg-amber-50/25 hover:bg-amber-50/50"
+                          : "hover:bg-purple-50/40"
+                      }`}
+                    >
                       <td className="p-3.5 font-semibold text-slate-400">{idx + 1}</td>
                       <td className="p-3.5 font-bold text-slate-900">
                         <div className="flex items-center gap-2">
@@ -464,9 +556,16 @@ export default function SupplierSubmissionsPage() {
                         </div>
                       </td>
                       <td className="p-3.5">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                          Verified
-                        </span>
+                        {isDraft ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
+                            Draft (Started)
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                            {s.status === "Verified" ? "Verified" : "Submitted"}
+                          </span>
+                        )}
                       </td>
                       <td className="p-3.5 text-right whitespace-nowrap print:hidden">
                         <div className="flex items-center justify-end gap-1.5">
@@ -574,11 +673,26 @@ export default function SupplierSubmissionsPage() {
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Filing Timestamp
+                    Filing Status &amp; Timestamp
                   </span>
-                  <span className="font-semibold text-slate-800 block mt-1">
-                    {formatDisplayDate(selectedRecord.submittedAt || selectedRecord.createdAt)}
-                  </span>
+                  <div className="flex items-center gap-2 mt-1">
+                    {selectedRecord.status === "Draft" ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                        Draft (In Progress)
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                        {selectedRecord.status || "Submitted"}
+                      </span>
+                    )}
+                    <span className="font-semibold text-slate-800">
+                      {formatDisplayDate(
+                        selectedRecord.status === "Draft"
+                          ? (selectedRecord.updatedAt || selectedRecord.createdAt)
+                          : (selectedRecord.submittedAt || selectedRecord.createdAt)
+                      )}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Location Details (Suppliers Only) */}
@@ -768,5 +882,20 @@ export default function SupplierSubmissionsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function SupplierSubmissionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-20 flex flex-col items-center justify-center text-slate-400 gap-3">
+          <RefreshCw className="w-8 h-8 animate-spin text-purple-600" />
+          <span className="text-xs font-medium">Loading Supplier Submissions...</span>
+        </div>
+      }
+    >
+      <SupplierSubmissionsContent />
+    </Suspense>
   );
 }

@@ -100,13 +100,58 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const effectiveFormId = String(body.formId || questionnaireData?.formId || "").trim();
+    const effectiveFormSlug = String(body.formSlug || questionnaireData?.formSlug || "").trim().toLowerCase();
+    const isForm2OrForm3 =
+      effectiveFormId === "RDA-SUPPLIER-Q" ||
+      effectiveFormSlug === "supplier" ||
+      effectiveFormId === "RDA-CONSULTANT-Q" ||
+      effectiveFormSlug === "consultant" ||
+      effectiveFormSlug === "consultor" ||
+      effectiveFormSlug === "form3" ||
+      effectiveFormSlug === "form-3" ||
+      questionnaireData?.participantCategory === "Consultant";
+
+    const effectiveEmail = String(
+      contactOfficer?.email ||
+        body.contactEmail ||
+        body.email ||
+        questionnaireData?.email ||
+        questionnaireData?.participant1?.email ||
+        ""
+    )
+      .trim()
+      .toLowerCase();
+
     // If new draft (no token), validate mandatory initial fields
-    const effectiveBusinessName = (businessName || questionnaireData?.organizationName || "").trim();
-    const effectiveRegNo = (registrationNumber || questionnaireData?.ictadRegistrationNumber || (effectiveBusinessName ? `DFT-${Date.now().toString().slice(-6)}` : "")).trim();
+    const effectiveBusinessName = (
+      businessName ||
+      questionnaireData?.organizationName ||
+      questionnaireData?.supplierDetails?.companyName ||
+      ""
+    ).trim();
+    const effectiveRegNo = (
+      registrationNumber ||
+      questionnaireData?.ictadRegistrationNumber ||
+      (effectiveBusinessName || (isForm2OrForm3 && effectiveEmail)
+        ? `DFT-${Date.now().toString().slice(-6)}`
+        : "")
+    ).trim();
     const effectiveProvince = (province || "Western Province").trim();
 
     if (!activeToken) {
-      if (!effectiveBusinessName) {
+      if (isForm2OrForm3) {
+        const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(effectiveEmail);
+        if (!effectiveBusinessName && !hasValidEmail) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Organization / Company name or valid email address is required to save draft progress.",
+            },
+            { status: 400 }
+          );
+        }
+      } else if (!effectiveBusinessName) {
         return NextResponse.json(
           {
             success: false,
@@ -132,8 +177,8 @@ export async function POST(request: NextRequest) {
           ? {
               name: String(contactOfficer.name || "Authorized Representative").trim(),
               designation: contactOfficer.designation ? String(contactOfficer.designation).trim() : undefined,
-              phone: String(contactOfficer.phone || "+94 11 000 0000").trim(),
-              email: String(contactOfficer.email || "contact@contractor.lk").trim().toLowerCase(),
+              phone: String(contactOfficer.phone || (isForm2OrForm3 ? "" : "+94 11 000 0000")).trim(),
+              email: String(contactOfficer.email || (isForm2OrForm3 ? effectiveEmail : "contact@contractor.lk") || "").trim().toLowerCase(),
             }
           : undefined,
         questionnaireData: typeof questionnaireData === "object" && questionnaireData !== null ? questionnaireData : undefined,

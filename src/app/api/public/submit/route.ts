@@ -110,6 +110,17 @@ export async function POST(request: NextRequest) {
         ""
       ).trim();
 
+      const targetFormId = String(body.formId || latestQData?.formId || "").trim();
+      const targetFormSlug = String(body.formSlug || latestQData?.formSlug || body.slug || "").trim().toLowerCase();
+      const isForm2 = targetFormId === "RDA-SUPPLIER-Q" || targetFormSlug === "supplier";
+      const isForm3 =
+        targetFormId === "RDA-CONSULTANT-Q" ||
+        targetFormSlug === "consultant" ||
+        targetFormSlug === "consultor" ||
+        targetFormSlug === "form3" ||
+        targetFormSlug === "form-3" ||
+        latestQData?.participantCategory === "Consultant";
+
       const draftLookupConditions: any[] = [];
       if (referenceFromBody) {
         draftLookupConditions.push({ submissionReference: referenceFromBody });
@@ -123,19 +134,39 @@ export async function POST(request: NextRequest) {
           { "questionnaireData.supplierDetails.officialEmail": emailRegex }
         );
       }
-      if (candidateOrg && candidateOrg !== "New Registration Draft" && candidateOrg !== "Registered Organization") {
-        const escapedOrg = candidateOrg.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
-        draftLookupConditions.push(
-          { "questionnaireData.organizationName": { $regex: `^${escapedOrg}$`, $options: "i" } },
-          { "questionnaireData.supplierDetails.companyName": { $regex: `^${escapedOrg}$`, $options: "i" } }
-        );
+      if (
+        !(isForm2 || isForm3) || !candidateEmail
+      ) {
+        if (candidateOrg && candidateOrg !== "New Registration Draft" && candidateOrg !== "Registered Organization") {
+          const escapedOrg = candidateOrg.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+          draftLookupConditions.push(
+            { "questionnaireData.organizationName": { $regex: `^${escapedOrg}$`, $options: "i" } },
+            { "questionnaireData.supplierDetails.companyName": { $regex: `^${escapedOrg}$`, $options: "i" } }
+          );
+        }
       }
 
       if (draftLookupConditions.length > 0) {
-        const foundDraft = await Submission.findOne({
+        const formScopeFilter: Record<string, unknown> = isForm2
+          ? { $or: [{ formId: "RDA-SUPPLIER-Q" }, { formSlug: "supplier" }] }
+          : isForm3
+          ? {
+              $or: [
+                { formId: "RDA-CONSULTANT-Q" },
+                { formSlug: { $in: ["consultant", "consultor", "form3", "form-3"] } },
+                { "questionnaireData.participantCategory": "Consultant" },
+              ],
+            }
+          : {};
+
+        const draftQuery: Record<string, unknown> = {
           status: "Draft",
-          $or: draftLookupConditions,
-        }).sort({ updatedAt: -1, createdAt: -1 });
+          ...(Object.keys(formScopeFilter).length > 0
+            ? { $and: [{ $or: draftLookupConditions }, formScopeFilter] }
+            : { $or: draftLookupConditions }),
+        };
+
+        const foundDraft = await Submission.findOne(draftQuery).sort({ updatedAt: -1, createdAt: -1 });
 
         if (foundDraft) {
           // Check for active token or create an immediate token to promote this exact draft

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, use } from "react";
+import React, { useState, useEffect, useRef, useCallback, use } from "react";
 import RegisterPage from "../page";
 import ConsultantRegistrationForm from "@/components/forms/ConsultantRegistrationForm";
 import {
@@ -27,6 +27,7 @@ import {
   FileText,
   Trash2,
   MapPin,
+  Clock,
 } from "lucide-react";
 import Link from "next/link";
 import { IQuestionnaireData, IFormSection, IFormQuestion } from "@/types/questionnaire";
@@ -520,6 +521,19 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [emailUniqueError, setEmailUniqueError] = useState<string | null>(null);
 
+  // Draft Auto-Save state & refs
+  const [draftToken, setDraftToken] = useState<string>("");
+  const [draftRef, setDraftRef] = useState<string>("");
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [lastSavedTime, setLastSavedTime] = useState<Date | null>(null);
+  const draftTokenRef = useRef<string>("");
+  const draftRefRef = useRef<string>("");
+  const isSavingRef = useRef<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
+  const isRestoringRef = useRef<boolean>(false);
+  const lastSavedJsonRef = useRef<string>("");
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Submission state
   const [submitting, setSubmitting] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -535,22 +549,105 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
     submittedAt: string;
   } | null>(null);
 
-  // Fetch form schema
+  const storageKey = `rda_form2_draft_${slug}`;
+
+  // Fetch form schema & restore active draft if present
   useEffect(() => {
     setLoading(true);
     setError(null);
     fetch(`/api/public/questionnaire?slug=${encodeURIComponent(slug)}`)
       .then((r) => r.json())
-      .then((d) => {
+      .then(async (d) => {
         if (d.success && d.questionnaire) {
           setQuestionnaire(d.questionnaire);
+
+          // Check URL token/ref or localStorage for an active unsubmitted draft
+          try {
+            const params = new URLSearchParams(window.location.search);
+            const urlToken = (params.get("token") || params.get("ref") || "").trim();
+            const storedRaw = window.localStorage.getItem(storageKey);
+            const storedParsed = storedRaw ? JSON.parse(storedRaw) : null;
+            const resumeCandidate = urlToken || storedParsed?.token || "";
+
+            if (resumeCandidate) {
+              isRestoringRef.current = true;
+              const draftRes = await fetch(`/api/public/draft?token=${encodeURIComponent(resumeCandidate)}`);
+              const draftJson = await draftRes.json();
+              if (draftRes.ok && draftJson.success && draftJson.draft && draftJson.draft.status === "Draft") {
+                const dq = draftJson.draft.questionnaireData || {};
+                const dsup = dq.supplierDetails || {};
+                const restoredForm = {
+                  organizationName: dq.organizationName || dsup.companyName || "",
+                  contactNumber: dq.contactNumber || draftJson.draft.contractor?.contactOfficer?.phone || "",
+                  email: dq.email || draftJson.draft.contractor?.contactOfficer?.email || "",
+                  locationAddress: dq.locationAddress || dsup.locationAddress || "",
+                  latitude: dq.latitude || dsup.latitude || "",
+                  longitude: dq.longitude || dsup.longitude || "",
+                  province: dq.province || dsup.province || "",
+                  district: dq.district || dsup.district || "",
+                  mattersForDiscussionList:
+                    Array.isArray(dq.mattersForDiscussionList) && dq.mattersForDiscussionList.length > 0
+                      ? dq.mattersForDiscussionList
+                      : [""],
+                  supplierType: dq.supplierType || "",
+                  materialsSupplied: Array.isArray(dq.materialsSupplied)
+                    ? dq.materialsSupplied
+                    : Array.isArray(dsup.materialsSupplied)
+                    ? dsup.materialsSupplied
+                    : [],
+                  materialsOther: dq.materialsOther || dsup.materialsOther || "",
+                  supplyCapacities: dq.supplyCapacities || dsup.supplyCapacities || {},
+                  labourCategories: Array.isArray(dq.labourCategories)
+                    ? dq.labourCategories
+                    : Array.isArray(dsup.labourCategories)
+                    ? dsup.labourCategories
+                    : [],
+                  labourDetails: dq.labourDetails || dsup.labourDetails || {},
+                  equipmentList:
+                    Array.isArray(dq.equipmentList) && dq.equipmentList.length > 0
+                      ? dq.equipmentList
+                      : Array.isArray(dsup.equipmentList) && dsup.equipmentList.length > 0
+                      ? dsup.equipmentList
+                      : [{ name: "", capacity: "", availableCity: "" }],
+                };
+                const restoredOtherStr = restoredForm.materialsOther || "";
+                const restoredOthers = restoredOtherStr
+                  ? restoredOtherStr.split(",").map((s: string) => s.trim()).filter(Boolean)
+                  : [""];
+
+                lastSavedJsonRef.current = JSON.stringify({
+                  formData: restoredForm,
+                  supplierMaterialsOtherList: restoredOthers.length > 0 ? restoredOthers : [""],
+                });
+                setFormData(restoredForm);
+                setSupplierMaterialsOtherList(restoredOthers.length > 0 ? restoredOthers : [""]);
+
+                const tok = draftJson.draft.resumeToken || resumeCandidate;
+                const ref = draftJson.draft.submissionReference || "";
+                draftTokenRef.current = tok;
+                draftRefRef.current = ref;
+                setDraftToken(tok);
+                setDraftRef(ref);
+                setAutoSaveStatus("saved");
+                setLastSavedTime(new Date());
+              } else if (storedRaw) {
+                window.localStorage.removeItem(storageKey);
+              }
+            }
+          } catch {
+            // Ignore draft restore errors and start fresh
+          } finally {
+            setTimeout(() => {
+              isRestoringRef.current = false;
+            }, 300);
+          }
         } else {
           setError(d.message || "Failed to load registration form.");
         }
       })
       .catch(() => setError("Network error loading registration form."))
       .finally(() => setLoading(false));
-  }, [slug]);
+  }, [slug, storageKey]);
 
   // Handle value change
   const handleChange = (fieldId: string, value: string) => {
@@ -684,6 +781,189 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
     }
   };
 
+  // Build normalized questionnaire payload for Draft & Submit
+  const buildSupplierPayload = useCallback(() => {
+    const otherCombined = supplierMaterialsOtherList
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(", ");
+
+    const cleanedEquipmentList = (formData.equipmentList || []).filter(
+      (eq: any) => eq.name && eq.name.trim().length > 0
+    );
+
+    const cleanedMatters = (formData.mattersForDiscussionList || [])
+      .map((m: string) => m.trim())
+      .filter(Boolean);
+    const combinedMatters = cleanedMatters
+      .map((m: string, idx: number) => `${idx + 1}. ${m}`)
+      .join("\n\n");
+
+    const cleanEmail = (formData.email || "").trim().toLowerCase();
+    const cleanOrg = (formData.organizationName || "").trim();
+
+    return {
+      businessName: cleanOrg,
+      email: cleanEmail || undefined,
+      province: formData.province || "Western Province",
+      district: formData.district || "",
+      formId: questionnaire?.code || "RDA-SUPPLIER-Q",
+      formSlug: questionnaire?.slug || slug,
+      contactOfficer: {
+        name: cleanOrg || "Authorized Representative",
+        phone: (formData.contactNumber || "").trim(),
+        email: cleanEmail,
+      },
+      questionnaireData: {
+        ...formData,
+        organizationName: cleanOrg,
+        contactNumber: (formData.contactNumber || "").trim(),
+        email: cleanEmail,
+        locationAddress: formData.locationAddress?.trim() || "",
+        latitude: formData.latitude ? String(formData.latitude).trim() : "",
+        longitude: formData.longitude ? String(formData.longitude).trim() : "",
+        province: formData.province || "",
+        district: formData.district || "",
+        mattersForDiscussionList: cleanedMatters,
+        mattersForDiscussion: combinedMatters,
+        supplierType: (formData.supplierType || "").trim(),
+        materialsSupplied: formData.materialsSupplied || [],
+        materialsOther: otherCombined || formData.materialsOther || "",
+        supplyCapacities: formData.supplyCapacities || {},
+        labourCategories: formData.labourCategories || [],
+        labourDetails: formData.labourDetails || {},
+        equipmentList: cleanedEquipmentList,
+        supplierDetails: {
+          companyName: cleanOrg,
+          locationAddress: formData.locationAddress?.trim() || "",
+          latitude: formData.latitude ? String(formData.latitude).trim() : "",
+          longitude: formData.longitude ? String(formData.longitude).trim() : "",
+          province: formData.province || "",
+          district: formData.district || "",
+          materialsSupplied: formData.materialsSupplied || [],
+          materialsOther: otherCombined || formData.materialsOther || "",
+          supplyCapacities: formData.supplyCapacities || {},
+          labourCategories: formData.labourCategories || [],
+          labourDetails: formData.labourDetails || {},
+          equipmentList: cleanedEquipmentList,
+        },
+        participantCategory: questionnaire?.category || "Supplier",
+      },
+      cleanedEquipmentList,
+    };
+  }, [formData, supplierMaterialsOtherList, questionnaire, slug]);
+
+  // Background auto-save draft handler
+  const performDraftSave = useCallback(async () => {
+    if (isSubmittingRef.current || isRestoringRef.current || submissionSuccess) return;
+    const cleanOrg = (formData.organizationName || "").trim();
+    const cleanEmail = (formData.email || "").trim().toLowerCase();
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+
+    if (cleanOrg.length < 2 && !hasValidEmail && !draftTokenRef.current) return;
+    if (emailUniqueError) return;
+    if (isSavingRef.current) return;
+
+    isSavingRef.current = true;
+    setAutoSaveStatus("saving");
+
+    try {
+      const { cleanedEquipmentList: _unused, ...draftBody } = buildSupplierPayload();
+      const bodyWithToken: Record<string, unknown> = { ...draftBody };
+      if (draftTokenRef.current) {
+        bodyWithToken.resumeToken = draftTokenRef.current;
+      }
+
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (draftTokenRef.current) {
+        headers["X-Resume-Token"] = draftTokenRef.current;
+      }
+
+      const res = await fetch("/api/public/draft", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(bodyWithToken),
+      });
+      const data = await res.json();
+
+      if (isSubmittingRef.current) return;
+
+      if (res.ok && data.success && data.token) {
+        draftTokenRef.current = data.token;
+        setDraftToken(data.token);
+        const assignedRef = data.submissionReference || draftRefRef.current || "";
+        if (assignedRef) {
+          draftRefRef.current = assignedRef;
+          setDraftRef(assignedRef);
+        }
+        try {
+          window.localStorage.setItem(
+            storageKey,
+            JSON.stringify({ token: data.token, reference: assignedRef })
+          );
+        } catch {
+          // Ignore storage quota issues
+        }
+        lastSavedJsonRef.current = JSON.stringify({ formData, supplierMaterialsOtherList });
+        setAutoSaveStatus("saved");
+        setLastSavedTime(new Date());
+      } else {
+        setAutoSaveStatus("error");
+        if (data.message && data.message.toLowerCase().includes("already been used")) {
+          setEmailUniqueError(data.message);
+          setFieldErrors((prev) => ({ ...prev, email: data.message }));
+          draftTokenRef.current = "";
+          draftRefRef.current = "";
+          setDraftToken("");
+          setDraftRef("");
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {}
+        }
+      }
+    } catch {
+      if (!isSubmittingRef.current) setAutoSaveStatus("error");
+    } finally {
+      isSavingRef.current = false;
+    }
+  }, [formData, supplierMaterialsOtherList, emailUniqueError, submissionSuccess, buildSupplierPayload, storageKey]);
+
+  // Debounced auto-save when user starts filling Form 2
+  useEffect(() => {
+    if (loading || !questionnaire || submissionSuccess || isRestoringRef.current || isSubmittingRef.current) {
+      return;
+    }
+
+    const cleanOrg = (formData.organizationName || "").trim();
+    const cleanEmail = (formData.email || "").trim().toLowerCase();
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+    if (cleanOrg.length < 2 && !hasValidEmail && !draftTokenRef.current) return;
+
+    const currentSnapshot = JSON.stringify({ formData, supplierMaterialsOtherList });
+    if (currentSnapshot === lastSavedJsonRef.current) return;
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    setAutoSaveStatus("saving");
+    debounceTimerRef.current = setTimeout(() => {
+      if (isSavingRef.current) {
+        debounceTimerRef.current = setTimeout(() => {
+          performDraftSave();
+        }, 800);
+        return;
+      }
+      performDraftSave();
+    }, 1500);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [formData, supplierMaterialsOtherList, loading, questionnaire, submissionSuccess, performDraftSave]);
+
   // Real-time unique email check on blur
   const handleEmailBlur = async () => {
     const rawEmail = (formData.email || "").trim().toLowerCase();
@@ -698,7 +978,8 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
 
     setCheckingEmail(true);
     try {
-      const res = await fetch(`/api/public/check-email?email=${encodeURIComponent(rawEmail)}&slug=${encodeURIComponent(slug)}`);
+      const tokenParam = draftTokenRef.current ? `&token=${encodeURIComponent(draftTokenRef.current)}` : "";
+      const res = await fetch(`/api/public/check-email?email=${encodeURIComponent(rawEmail)}&slug=${encodeURIComponent(slug)}${tokenParam}`);
       const data = await res.json();
       if (!data.available) {
         setEmailUniqueError(data.message || "This email address has already been used for an official registration. Email must be unique.");
@@ -812,74 +1093,59 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
     e.preventDefault();
     if (!validate()) return;
 
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    isSubmittingRef.current = true;
     setSubmitting(true);
+
     try {
-      const otherCombined = supplierMaterialsOtherList
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .join(", ");
+      // Wait briefly if an auto-save request is currently in-flight so we receive its token
+      let waitMs = 0;
+      while (isSavingRef.current && waitMs < 1500) {
+        await new Promise((r) => setTimeout(r, 50));
+        waitMs += 50;
+      }
 
-      const cleanedEquipmentList = (formData.equipmentList || []).filter(
-        (eq: any) => eq.name && eq.name.trim().length > 0
-      );
-
-      const cleanedMatters = (formData.mattersForDiscussionList || [])
-        .map((m: string) => m.trim())
-        .filter(Boolean);
-      const combinedMatters = cleanedMatters
-        .map((m: string, idx: number) => `${idx + 1}. ${m}`)
-        .join("\n\n");
-
-      const payload = {
-        businessName: formData.organizationName.trim(),
-        formId: questionnaire?.code || "RDA-SUPPLIER-Q",
-        formSlug: questionnaire?.slug || slug,
+      const { cleanedEquipmentList, ...builtPayload } = buildSupplierPayload();
+      const payload: Record<string, unknown> = {
+        ...builtPayload,
         questionnaireData: {
-          ...formData,
-          organizationName: formData.organizationName.trim(),
-          contactNumber: formData.contactNumber.trim(),
-          email: formData.email.trim().toLowerCase(),
-          locationAddress: formData.locationAddress?.trim() || "",
-          latitude: formData.latitude ? String(formData.latitude).trim() : "",
-          longitude: formData.longitude ? String(formData.longitude).trim() : "",
-          province: formData.province || "",
-          district: formData.district || "",
-          mattersForDiscussionList: cleanedMatters,
-          mattersForDiscussion: combinedMatters,
+          ...builtPayload.questionnaireData,
           supplierType: (formData.supplierType || "Material").trim(),
-          materialsSupplied: formData.materialsSupplied || [],
-          materialsOther: otherCombined || formData.materialsOther || "",
-          supplyCapacities: formData.supplyCapacities || {},
-          labourCategories: formData.labourCategories || [],
-          labourDetails: formData.labourDetails || {},
-          equipmentList: cleanedEquipmentList,
-          supplierDetails: {
-            companyName: formData.organizationName.trim(),
-            locationAddress: formData.locationAddress?.trim() || "",
-            latitude: formData.latitude ? String(formData.latitude).trim() : "",
-            longitude: formData.longitude ? String(formData.longitude).trim() : "",
-            province: formData.province || "",
-            district: formData.district || "",
-            materialsSupplied: formData.materialsSupplied || [],
-            materialsOther: otherCombined || formData.materialsOther || "",
-            supplyCapacities: formData.supplyCapacities || {},
-            labourCategories: formData.labourCategories || [],
-            labourDetails: formData.labourDetails || {},
-            equipmentList: cleanedEquipmentList,
-          },
-          participantCategory: questionnaire?.category || "Supplier",
         },
       };
 
+      if (draftTokenRef.current) {
+        payload.resumeToken = draftTokenRef.current;
+      }
+      if (draftRefRef.current) {
+        payload.submissionReference = draftRefRef.current;
+      }
+
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (draftTokenRef.current) {
+        headers["X-Resume-Token"] = draftTokenRef.current;
+      }
+
       const res = await fetch("/api/public/submit", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
         setIsRedirecting(false);
+        draftTokenRef.current = "";
+        draftRefRef.current = "";
+        setDraftToken("");
+        setDraftRef("");
+        setAutoSaveStatus("idle");
+        try {
+          window.localStorage.removeItem(storageKey);
+        } catch {}
 
         const refNo =
           data.submissionReference ||
@@ -906,6 +1172,7 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
         });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else {
+        isSubmittingRef.current = false;
         const msg = data.message || "Failed to submit questionnaire.";
         if (msg.toLowerCase().includes("email")) {
           setEmailUniqueError(msg);
@@ -915,6 +1182,7 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
         }
       }
     } catch {
+      isSubmittingRef.current = false;
       alert("Network error submitting questionnaire. Please check your internet connection.");
     } finally {
       setSubmitting(false);
@@ -1142,6 +1410,16 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
             <Link
               href={`/register/${slug}`}
               onClick={() => {
+                isSubmittingRef.current = false;
+                draftTokenRef.current = "";
+                draftRefRef.current = "";
+                setDraftToken("");
+                setDraftRef("");
+                setAutoSaveStatus("idle");
+                lastSavedJsonRef.current = "";
+                try {
+                  window.localStorage.removeItem(storageKey);
+                } catch {}
                 setSubmissionSuccess(null);
                 setFormData({
                   organizationName: "",
@@ -1295,14 +1573,34 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
 
         {/* Registration Form Card */}
         <form onSubmit={handleSubmit} className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
-          <div className="border-b border-slate-100 pb-3">
-            <h2 className={`text-sm font-bold text-slate-900 flex items-center gap-2 ${lang === "en" ? "uppercase tracking-wide font-black" : "tracking-normal"}`}>
-              <Building2 className="w-4 h-4 text-blue-900" />
-              <span>{t.sec1Title}</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {t.sec1Desc}
-            </p>
+          <div className="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className={`text-sm font-bold text-slate-900 flex items-center gap-2 ${lang === "en" ? "uppercase tracking-wide font-black" : "tracking-normal"}`}>
+                <Building2 className="w-4 h-4 text-blue-900" />
+                <span>{t.sec1Title}</span>
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {t.sec1Desc}
+              </p>
+            </div>
+            {(autoSaveStatus === "saving" || autoSaveStatus === "saved" || draftRef) && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 shrink-0 self-start sm:self-center">
+                {autoSaveStatus === "saving" ? (
+                  <>
+                    <RefreshCw className="w-3 h-3 text-amber-600 animate-spin" />
+                    <span className="text-amber-700">Saving draft...</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="w-3 h-3 text-emerald-600" />
+                    <span className="text-emerald-800">
+                      Draft Saved{draftRef ? ` (${draftRef})` : ""}
+                      {lastSavedTime ? ` • ${lastSavedTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
+                    </span>
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-5 text-xs">

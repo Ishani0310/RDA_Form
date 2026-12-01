@@ -81,6 +81,7 @@ interface ConsultantRecord {
     [key: string]: any;
   };
   createdAt?: string;
+  updatedAt?: string;
   submittedAt?: string | null;
 }
 
@@ -109,6 +110,7 @@ function ConsultantRegistryContent() {
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedAttendance, setSelectedAttendance] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
   const [selectedRecord, setSelectedRecord] = useState<ConsultantRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<ConsultantRecord | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
@@ -121,8 +123,8 @@ function ConsultantRegistryContent() {
       : null
   );
 
-  const fetchRecords = useCallback(async () => {
-    setLoading(true);
+  const fetchRecords = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch("/api/submissions?formFilter=consultant&limit=5000");
       if (!res.ok) throw new Error("Failed to load consultant records");
@@ -133,18 +135,25 @@ function ConsultantRegistryContent() {
     } catch (err) {
       console.error("Error fetching consultant records:", err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     fetchRecords();
+    const interval = setInterval(() => fetchRecords(true), 15000);
+    const onFocus = () => fetchRecords(true);
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [fetchRecords]);
 
-  // Filter records
-  const filteredRecords = useMemo(() => {
+  // Base consultant records (before status filter)
+  const allConsultantRecords = useMemo(() => {
     return submissions.filter((s) => {
-      if (s.ref?.startsWith("DFT-") && s.status === "Draft") return false;
+      if (s.ref?.startsWith("DFT-") && s.status === "Draft" && s.formId !== "RDA-CONSULTANT-Q") return false;
 
       // Filter by Form / Category
       const isConsultant =
@@ -156,7 +165,25 @@ function ConsultantRegistryContent() {
         s.questionnaireData?.participantCategory === "Consultant" ||
         s.ref?.toLowerCase().startsWith("consultant-");
 
-      if (!isConsultant) return false;
+      return isConsultant;
+    });
+  }, [submissions]);
+
+  const statusCounts = useMemo(() => {
+    let submitted = 0;
+    let draft = 0;
+    for (const r of allConsultantRecords) {
+      if (r.status === "Draft") draft++;
+      else submitted++;
+    }
+    return { all: allConsultantRecords.length, submitted, draft };
+  }, [allConsultantRecords]);
+
+  // Filter records
+  const filteredRecords = useMemo(() => {
+    return allConsultantRecords.filter((s) => {
+      if (statusFilter === "DRAFT" && s.status !== "Draft") return false;
+      if (statusFilter === "SUBMITTED" && s.status === "Draft") return false;
 
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
@@ -207,7 +234,7 @@ function ConsultantRegistryContent() {
 
       return true;
     });
-  }, [submissions, searchTerm, selectedAttendance]);
+  }, [allConsultantRecords, statusFilter, searchTerm, selectedAttendance]);
 
   // Metric counts
   const stats = useMemo(() => {
@@ -233,6 +260,7 @@ function ConsultantRegistryContent() {
 
     const headers = [
       "Reference No",
+      "Status",
       "Consultancy Firm / Consultant Name",
       "Lead Representative",
       "Designation",
@@ -252,10 +280,11 @@ function ConsultantRegistryContent() {
       const eml = q.email || q.participant1?.email || "—";
       const att = q.willParticipate || "Yes";
       const specs = (q.areasOfSpecialty || []).join("; ");
-      const subDate = formatDisplayDate(s.submittedAt || s.createdAt);
+      const subDate = formatDisplayDate(s.status === "Draft" ? (s.updatedAt || s.createdAt) : (s.submittedAt || s.createdAt));
 
       return [
         `"${s.ref.replace(/"/g, '""')}"`,
+        `"${s.status || "Submitted"}"`,
         `"${org.replace(/"/g, '""')}"`,
         `"${rep.replace(/"/g, '""')}"`,
         `"${des.replace(/"/g, '""')}"`,
@@ -394,7 +423,7 @@ function ConsultantRegistryContent() {
             </button>
 
             <button
-              onClick={fetchRecords}
+              onClick={() => fetchRecords()}
               disabled={loading}
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition-colors"
               title="Refresh Records"
@@ -424,13 +453,13 @@ function ConsultantRegistryContent() {
         </div>
 
         {/* Quick Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mt-6 pt-5 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-slate-100">
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Total Registered Consultants
+                Total Consultant Filings
               </div>
-              <div className="text-xl font-bold text-slate-900 mt-0.5">{stats.total}</div>
+              <div className="text-xl font-bold text-slate-900 mt-0.5">{statusCounts.all}</div>
             </div>
             <div className="w-9 h-9 rounded-lg bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
               <Briefcase className="w-5 h-5" />
@@ -440,21 +469,35 @@ function ConsultantRegistryContent() {
           <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-emerald-800 uppercase tracking-wider">
-                Attending Workshop (07 Dec)
+                Submitted Consultants
               </div>
-              <div className="text-xl font-bold text-emerald-950 mt-0.5">{stats.attending}</div>
+              <div className="text-xl font-bold text-emerald-950 mt-0.5">{statusCounts.submitted}</div>
             </div>
             <div className="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
               <CheckCircle2 className="w-5 h-5" />
             </div>
           </div>
 
+          <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between">
+            <div>
+              <div className="text-[11px] font-semibold text-amber-800 uppercase tracking-wider">
+                Active Drafts (Started)
+              </div>
+              <div className="text-xl font-bold text-amber-950 mt-0.5">{statusCounts.draft}</div>
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold">
+              <Clock className="w-5 h-5" />
+            </div>
+          </div>
+
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
             <div>
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                Non-Attendees / Capacity Only
+                Attending / Non-Attendee
               </div>
-              <div className="text-xl font-bold text-slate-700 mt-0.5">{stats.nonAttending}</div>
+              <div className="text-xl font-bold text-slate-700 mt-0.5">
+                {stats.attending} <span className="text-xs font-medium text-slate-400">/ {stats.nonAttending}</span>
+              </div>
             </div>
             <div className="w-9 h-9 rounded-lg bg-slate-200 text-slate-600 flex items-center justify-center font-bold">
               <Users className="w-5 h-5" />
@@ -466,7 +509,44 @@ function ConsultantRegistryContent() {
       {/* ========================================================= */}
       {/* FILTER & SEARCH TOOLBAR */}
       {/* ========================================================= */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setStatusFilter("ALL")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === "ALL"
+                ? "bg-blue-950 text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            All ({statusCounts.all})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("SUBMITTED")}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === "SUBMITTED"
+                ? "bg-emerald-700 text-white shadow-xs"
+                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+            }`}
+          >
+            Submitted ({statusCounts.submitted})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter("DRAFT")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === "DRAFT"
+                ? "bg-amber-700 text-white shadow-xs"
+                : "bg-amber-50 text-amber-900 border border-amber-200 hover:bg-amber-100"
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5" />
+            <span>Drafts ({statusCounts.draft})</span>
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           {/* Keyword Search */}
           <div className="md:col-span-8 relative">
@@ -517,6 +597,7 @@ function ConsultantRegistryContent() {
                 <th className="py-3.5 px-4">Contact Info</th>
                 <th className="py-3.5 px-4">Areas of Specialty</th>
                 <th className="py-3.5 px-4">Workshop</th>
+                <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4">Filing Date</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
@@ -524,7 +605,7 @@ function ConsultantRegistryContent() {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <div className="w-6 h-6 border-2 border-blue-900 border-t-transparent rounded-full animate-spin" />
                       <span>Loading consultant directory...</span>
@@ -533,7 +614,7 @@ function ConsultantRegistryContent() {
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
                       <Briefcase className="w-8 h-8 text-slate-300" />
                       <div className="font-semibold text-slate-600 text-sm">No consultant records found</div>
@@ -556,15 +637,20 @@ function ConsultantRegistryContent() {
               ) : (
                 filteredRecords.map((r) => {
                   const q = r.questionnaireData || {};
+                  const isDraft = r.status === "Draft";
                   const isHighlighted = refQuery === r.ref;
-                  const will = q.willParticipate || "Yes";
+                  const will = q.willParticipate || (isDraft ? "" : "Yes");
                   const specialties = q.areasOfSpecialty || [];
 
                   return (
                     <tr
                       key={r.id}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        isHighlighted ? "bg-amber-50/60 font-semibold" : ""
+                      className={`transition-colors ${
+                        isHighlighted
+                          ? "bg-amber-50/60 font-semibold"
+                          : isDraft
+                          ? "bg-amber-50/25 hover:bg-amber-50/50"
+                          : "hover:bg-slate-50/80"
                       }`}
                     >
                       {/* Ref */}
@@ -577,7 +663,7 @@ function ConsultantRegistryContent() {
                       {/* Firm Name */}
                       <td className="py-3 px-4">
                         <div className="font-bold text-slate-900 max-w-xs truncate">
-                          {r.contractor || q.organizationName || "Unknown Practice"}
+                          {r.contractor || q.organizationName || (q.email ? `Draft (${q.email})` : "Unknown Practice")}
                         </div>
                         {q.professionalAffiliations && (
                           <div className="text-[10px] text-slate-500 truncate max-w-xs">
@@ -635,16 +721,34 @@ function ConsultantRegistryContent() {
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                             <span>Attending</span>
                           </span>
-                        ) : (
+                        ) : will === "No" ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10.5px] font-semibold">
                             <span>Non-Attendee</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10.5px] font-medium">
+                            <span>Pending</span>
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Filing Status */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {isDraft ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-600 animate-pulse" />
+                            Draft (Started)
+                          </span>
+                        ) : (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            {r.status === "Verified" ? "Verified" : "Submitted"}
                           </span>
                         )}
                       </td>
 
                       {/* Date */}
                       <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                        {formatDisplayDate(r.submittedAt || r.createdAt)}
+                        {formatDisplayDate(isDraft ? (r.updatedAt || r.createdAt) : (r.submittedAt || r.createdAt))}
                       </td>
 
                       {/* Actions */}
@@ -707,17 +811,28 @@ function ConsultantRegistryContent() {
             {/* Modal Header */}
             <div className="p-5 sm:p-6 bg-gradient-to-r from-blue-950 via-slate-900 to-blue-900 text-white flex items-start justify-between">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider">
                     FORM 03 • OFFICIAL DOSSIER
                   </span>
                   <span className="font-mono text-xs text-blue-200 font-bold">{selectedRecord.ref}</span>
+                  {selectedRecord.status === "Draft" ? (
+                    <span className="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold uppercase">
+                      Draft (In Progress)
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold uppercase">
+                      {selectedRecord.status || "Submitted"}
+                    </span>
+                  )}
                 </div>
                 <h2 className="text-lg font-bold text-white mt-1">
                   {selectedRecord.contractor || selectedRecord.questionnaireData?.organizationName || "Consultant Record"}
                 </h2>
                 <p className="text-xs text-slate-300 mt-0.5">
-                  Filing submitted on {formatDisplayDate(selectedRecord.submittedAt || selectedRecord.createdAt)}
+                  {selectedRecord.status === "Draft"
+                    ? `Draft started on ${formatDisplayDate(selectedRecord.createdAt)}`
+                    : `Filing submitted on ${formatDisplayDate(selectedRecord.submittedAt || selectedRecord.createdAt)}`}
                 </p>
               </div>
 

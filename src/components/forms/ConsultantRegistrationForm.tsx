@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -29,6 +29,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  RefreshCw,
 } from "lucide-react";
 
 const CONSULTANCY_DOMAINS = [
@@ -80,6 +81,381 @@ export default function ConsultantRegistrationForm() {
 
   // Field validation error markers
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [checkingEmail, setCheckingEmail] = useState(false);
+  const [emailUniqueError, setEmailUniqueError] = useState<string | null>(null);
+
+  // Draft auto-save state & refs
+  const [draftToken, setDraftToken] = useState<string>("");
+  const [draftRef, setDraftRef] = useState<string>("");
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [lastSavedTime, setLastSavedTime] = useState<Date | null>(null);
+  const draftTokenRef = useRef<string>("");
+  const draftRefRef = useRef<string>("");
+  const isSavingRef = useRef<boolean>(false);
+  const isSubmittingRef = useRef<boolean>(false);
+  const isRestoringRef = useRef<boolean>(false);
+  const lastSavedJsonRef = useRef<string>("");
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const storageKey = "rda_form3_draft_consultant";
+
+  // Restore active draft from URL or localStorage on mount
+  useEffect(() => {
+    const restoreDraft = async () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlToken = (params.get("token") || params.get("ref") || "").trim();
+        const storedRaw = window.localStorage.getItem(storageKey);
+        const storedParsed = storedRaw ? JSON.parse(storedRaw) : null;
+        const resumeCandidate = urlToken || storedParsed?.token || "";
+        if (!resumeCandidate) return;
+
+        isRestoringRef.current = true;
+        const res = await fetch(`/api/public/draft?token=${encodeURIComponent(resumeCandidate)}`);
+        const data = await res.json();
+        if (res.ok && data.success && data.draft && data.draft.status === "Draft") {
+          const dq = data.draft.questionnaireData || {};
+          const restoredOrg = dq.organizationName || "";
+          const restoredPhone = dq.contactNumber || data.draft.contractor?.contactOfficer?.phone || "";
+          const restoredEmail = dq.email || data.draft.contractor?.contactOfficer?.email || "";
+          const restoredWill = dq.willParticipate === "No" ? "No" : "Yes";
+          const p1 = dq.participant1 || {};
+          const restoredRepName = p1.fullName || "";
+          const restoredRepDesig = p1.designation || "";
+          const restoredRepMobile = p1.mobileNumber || "";
+          const restoredRepEmail = p1.email || "";
+          const restoredSpecs = Array.isArray(dq.areasOfSpecialty) ? dq.areasOfSpecialty : [];
+          const restoredSpecOther = dq.specialtyOther || "";
+          const restoredBodies = dq.professionalAffiliations || "";
+          const restoredMatters =
+            Array.isArray(dq.mattersForDiscussionList) && dq.mattersForDiscussionList.length > 0
+              ? dq.mattersForDiscussionList
+              : [""];
+          const dec = dq.declaration || {};
+          const restoredDecName = dec.declarantName || "";
+          const restoredDecDesig = dec.declarantDesignation || "";
+          const restoredDecAgreed = Boolean(dec.declaredAgreed);
+
+          lastSavedJsonRef.current = JSON.stringify({
+            organizationName: restoredOrg,
+            contactNumber: restoredPhone,
+            email: restoredEmail,
+            willParticipate: restoredWill,
+            rep1Name: restoredRepName,
+            rep1Designation: restoredRepDesig,
+            rep1Mobile: restoredRepMobile,
+            rep1Email: restoredRepEmail,
+            selectedSpecialties: restoredSpecs,
+            specialtyOther: restoredSpecOther,
+            professionalBodies: restoredBodies,
+            matters: restoredMatters,
+            declarantName: restoredDecName,
+            declarantDesignation: restoredDecDesig,
+            declaredAgreed: restoredDecAgreed,
+          });
+
+          setOrganizationName(restoredOrg);
+          setContactNumber(restoredPhone);
+          setEmail(restoredEmail);
+          setWillParticipate(restoredWill);
+          setRep1Name(restoredRepName);
+          setRep1Designation(restoredRepDesig);
+          setRep1Mobile(restoredRepMobile);
+          setRep1Email(restoredRepEmail);
+          setSelectedSpecialties(restoredSpecs);
+          setSpecialtyOther(restoredSpecOther);
+          setProfessionalBodies(restoredBodies);
+          setMatters(restoredMatters);
+          setDeclarantName(restoredDecName);
+          setDeclarantDesignation(restoredDecDesig);
+          setDeclaredAgreed(restoredDecAgreed);
+
+          const tok = data.draft.resumeToken || resumeCandidate;
+          const ref = data.draft.submissionReference || "";
+          draftTokenRef.current = tok;
+          draftRefRef.current = ref;
+          setDraftToken(tok);
+          setDraftRef(ref);
+          setAutoSaveStatus("saved");
+          setLastSavedTime(new Date());
+        } else if (storedRaw) {
+          window.localStorage.removeItem(storageKey);
+        }
+      } catch {
+        // Ignore restore errors
+      } finally {
+        setTimeout(() => {
+          isRestoringRef.current = false;
+        }, 300);
+      }
+    };
+    restoreDraft();
+  }, []);
+
+  const buildConsultantPayload = useCallback(() => {
+    const filteredMatters = matters.map((m) => m.trim()).filter(Boolean);
+    const cleanOrg = organizationName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPhone = contactNumber.trim();
+    const cleanRepEmail = rep1Email.trim().toLowerCase();
+
+    return {
+      formId: "RDA-CONSULTANT-Q",
+      formSlug: "consultant",
+      businessName: cleanOrg,
+      email: cleanEmail || undefined,
+      province: "Western Province",
+      district: "",
+      participantCategory: "Consultant",
+      contactOfficer: {
+        name: rep1Name.trim() || cleanOrg || "Authorized Representative",
+        designation: rep1Designation.trim() || "Consultant",
+        phone: rep1Mobile.trim() || cleanPhone,
+        email: cleanEmail || cleanRepEmail,
+      },
+      questionnaireData: {
+        organizationName: cleanOrg,
+        contactNumber: cleanPhone,
+        email: cleanEmail,
+        willParticipate,
+        province: "",
+        district: "",
+        officeAddress: "",
+        participantCategory: "Consultant",
+        participant1: {
+          fullName: rep1Name.trim() || cleanOrg,
+          designation: rep1Designation.trim() || "Consultant",
+          mobileNumber: rep1Mobile.trim() || cleanPhone,
+          email: cleanRepEmail || cleanEmail,
+        },
+        areasOfSpecialty: selectedSpecialties,
+        specialtyOther: selectedSpecialties.includes("Other") ? specialtyOther.trim() : "",
+        professionalAffiliations: professionalBodies.trim(),
+        mattersForDiscussionList: filteredMatters,
+        declaration: {
+          declarantName: declarantName.trim() || cleanOrg,
+          declarantDesignation: declarantDesignation.trim() || "Authorized Signatory",
+          declaredAgreed: Boolean(declaredAgreed),
+          declaredAt: declaredAgreed ? new Date().toISOString() : "",
+        },
+      },
+    };
+  }, [
+    organizationName,
+    contactNumber,
+    email,
+    willParticipate,
+    rep1Name,
+    rep1Designation,
+    rep1Mobile,
+    rep1Email,
+    selectedSpecialties,
+    specialtyOther,
+    professionalBodies,
+    matters,
+    declarantName,
+    declarantDesignation,
+    declaredAgreed,
+  ]);
+
+  const performDraftSave = useCallback(async () => {
+    if (isSubmittingRef.current || isRestoringRef.current || submittedRef) return;
+    const cleanOrg = organizationName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+
+    if (cleanOrg.length < 2 && !hasValidEmail && !draftTokenRef.current) return;
+    if (emailUniqueError) return;
+    if (isSavingRef.current) return;
+
+    isSavingRef.current = true;
+    setAutoSaveStatus("saving");
+
+    try {
+      const payload: Record<string, unknown> = buildConsultantPayload();
+      if (draftTokenRef.current) {
+        payload.resumeToken = draftTokenRef.current;
+      }
+
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (draftTokenRef.current) {
+        headers["X-Resume-Token"] = draftTokenRef.current;
+      }
+
+      const res = await fetch("/api/public/draft", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (isSubmittingRef.current) return;
+
+      if (res.ok && data.success && data.token) {
+        draftTokenRef.current = data.token;
+        setDraftToken(data.token);
+        const assignedRef = data.submissionReference || draftRefRef.current || "";
+        if (assignedRef) {
+          draftRefRef.current = assignedRef;
+          setDraftRef(assignedRef);
+        }
+        try {
+          window.localStorage.setItem(
+            storageKey,
+            JSON.stringify({ token: data.token, reference: assignedRef })
+          );
+        } catch {}
+        lastSavedJsonRef.current = JSON.stringify({
+          organizationName,
+          contactNumber,
+          email,
+          willParticipate,
+          rep1Name,
+          rep1Designation,
+          rep1Mobile,
+          rep1Email,
+          selectedSpecialties,
+          specialtyOther,
+          professionalBodies,
+          matters,
+          declarantName,
+          declarantDesignation,
+          declaredAgreed,
+        });
+        setAutoSaveStatus("saved");
+        setLastSavedTime(new Date());
+      } else {
+        setAutoSaveStatus("error");
+        if (data.message && data.message.toLowerCase().includes("already been used")) {
+          setEmailUniqueError(data.message);
+          setFieldErrors((prev) => ({ ...prev, email: data.message }));
+          draftTokenRef.current = "";
+          draftRefRef.current = "";
+          setDraftToken("");
+          setDraftRef("");
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {}
+        }
+      }
+    } catch {
+      if (!isSubmittingRef.current) setAutoSaveStatus("error");
+    } finally {
+      isSavingRef.current = false;
+    }
+  }, [
+    organizationName,
+    contactNumber,
+    email,
+    willParticipate,
+    rep1Name,
+    rep1Designation,
+    rep1Mobile,
+    rep1Email,
+    selectedSpecialties,
+    specialtyOther,
+    professionalBodies,
+    matters,
+    declarantName,
+    declarantDesignation,
+    declaredAgreed,
+    emailUniqueError,
+    submittedRef,
+    buildConsultantPayload,
+  ]);
+
+  // Debounced auto-save when user starts filling Form 3
+  useEffect(() => {
+    if (submittedRef || isRestoringRef.current || isSubmittingRef.current) return;
+
+    const cleanOrg = organizationName.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+    if (cleanOrg.length < 2 && !hasValidEmail && !draftTokenRef.current) return;
+
+    const snapshot = JSON.stringify({
+      organizationName,
+      contactNumber,
+      email,
+      willParticipate,
+      rep1Name,
+      rep1Designation,
+      rep1Mobile,
+      rep1Email,
+      selectedSpecialties,
+      specialtyOther,
+      professionalBodies,
+      matters,
+      declarantName,
+      declarantDesignation,
+      declaredAgreed,
+    });
+    if (snapshot === lastSavedJsonRef.current) return;
+
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    setAutoSaveStatus("saving");
+    debounceTimerRef.current = setTimeout(() => {
+      if (isSavingRef.current) {
+        debounceTimerRef.current = setTimeout(() => {
+          performDraftSave();
+        }, 800);
+        return;
+      }
+      performDraftSave();
+    }, 1500);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [
+    organizationName,
+    contactNumber,
+    email,
+    willParticipate,
+    rep1Name,
+    rep1Designation,
+    rep1Mobile,
+    rep1Email,
+    selectedSpecialties,
+    specialtyOther,
+    professionalBodies,
+    matters,
+    declarantName,
+    declarantDesignation,
+    declaredAgreed,
+    submittedRef,
+    performDraftSave,
+  ]);
+
+  const handleEmailBlur = async () => {
+    const rawEmail = email.trim().toLowerCase();
+    if (!rawEmail) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+      setFieldErrors((prev) => ({ ...prev, email: "Please enter a valid email address." }));
+      return;
+    }
+
+    setCheckingEmail(true);
+    try {
+      const tokenParam = draftTokenRef.current ? `&token=${encodeURIComponent(draftTokenRef.current)}` : "";
+      const res = await fetch(`/api/public/check-email?email=${encodeURIComponent(rawEmail)}&slug=consultant${tokenParam}`);
+      const data = await res.json();
+      if (!data.available) {
+        setEmailUniqueError(data.message || "This email address has already been used for an official consultant registration.");
+      } else {
+        setEmailUniqueError(null);
+      }
+    } catch {
+      // Ignore network error on check
+    } finally {
+      setCheckingEmail(false);
+    }
+  };
 
   const handleSpecialtyToggle = (domain: string) => {
     setSelectedSpecialties((prev) =>
@@ -124,6 +500,8 @@ export default function ConsultantRegistrationForm() {
       errs.email = "Official email address is required.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errs.email = "Please enter a valid email address.";
+    } else if (emailUniqueError) {
+      errs.email = emailUniqueError;
     }
 
     // If selecting "No" (Non-Attendee), no additional fields are required. Just submit!
@@ -170,8 +548,8 @@ export default function ConsultantRegistrationForm() {
 
     setFieldErrors(errs);
 
-    if (Object.keys(errs).length > 0) {
-      const firstErrKey = Object.keys(errs)[0];
+    if (Object.keys(errs).length > 0 || emailUniqueError) {
+      const firstErrKey = Object.keys(errs)[0] || "email";
       const el = document.getElementById(`field-${firstErrKey}`);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -190,55 +568,49 @@ export default function ConsultantRegistrationForm() {
       return;
     }
 
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    isSubmittingRef.current = true;
     setSubmitting(true);
 
     try {
-      const filteredMatters = matters.map((m) => m.trim()).filter(Boolean);
+      // Wait briefly if an auto-save is currently in-flight so we attach its resumeToken
+      let waitMs = 0;
+      while (isSavingRef.current && waitMs < 1500) {
+        await new Promise((r) => setTimeout(r, 50));
+        waitMs += 50;
+      }
 
-      const payload = {
-        formId: "RDA-CONSULTANT-Q",
-        formSlug: "consultant",
-        businessName: organizationName.trim(),
-        province: "",
-        district: "",
-        participantCategory: "Consultant",
-        contactOfficer: {
-          name: rep1Name.trim() || organizationName.trim(),
-          designation: rep1Designation.trim() || "Consultant",
-          phone: rep1Mobile.trim() || contactNumber.trim(),
-          email: rep1Email.trim().toLowerCase() || email.trim().toLowerCase(),
-        },
+      const built = buildConsultantPayload();
+      const payload: Record<string, unknown> = {
+        ...built,
         questionnaireData: {
-          organizationName: organizationName.trim(),
-          contactNumber: contactNumber.trim(),
-          email: email.trim().toLowerCase(),
-          willParticipate,
-          province: "",
-          district: "",
-          officeAddress: "",
-          participantCategory: "Consultant",
-          participant1: {
-            fullName: rep1Name.trim() || organizationName.trim(),
-            designation: rep1Designation.trim() || "Consultant",
-            mobileNumber: rep1Mobile.trim() || contactNumber.trim(),
-            email: rep1Email.trim().toLowerCase() || email.trim().toLowerCase(),
-          },
-          areasOfSpecialty: selectedSpecialties,
-          specialtyOther: selectedSpecialties.includes("Other") ? specialtyOther.trim() : "",
-          professionalAffiliations: professionalBodies.trim(),
-          mattersForDiscussionList: filteredMatters,
+          ...built.questionnaireData,
           declaration: {
-            declarantName: declarantName.trim() || organizationName.trim(),
-            declarantDesignation: declarantDesignation.trim() || "Authorized Signatory",
+            ...built.questionnaireData.declaration,
             declaredAgreed: true,
             declaredAt: new Date().toISOString(),
           },
         },
       };
 
+      if (draftTokenRef.current) {
+        payload.resumeToken = draftTokenRef.current;
+      }
+      if (draftRefRef.current) {
+        payload.submissionReference = draftRefRef.current;
+      }
+
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (draftTokenRef.current) {
+        headers["X-Resume-Token"] = draftTokenRef.current;
+      }
+
       const res = await fetch("/api/public/submit", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload),
       });
 
@@ -248,13 +620,28 @@ export default function ConsultantRegistrationForm() {
         throw new Error(data.message || "Failed to submit consultant registration.");
       }
 
+      draftTokenRef.current = "";
+      draftRefRef.current = "";
+      setDraftToken("");
+      setDraftRef("");
+      setAutoSaveStatus("idle");
+      try {
+        window.localStorage.removeItem(storageKey);
+      } catch {}
+
       const generatedRef = data.submissionReference || data.reference || "Consultant-Registered";
       setSubmittedRef(generatedRef);
       // Stay on the public confirmation receipt page with full reference, print, copy and download options.
       // Do NOT redirect external public consultants to the internal admin portal.
     } catch (err: any) {
+      isSubmittingRef.current = false;
       console.error("Submission failed:", err);
-      setErrorMsg(err.message || "An unexpected error occurred during submission. Please try again.");
+      const msg = err.message || "An unexpected error occurred during submission. Please try again.";
+      if (msg.toLowerCase().includes("email")) {
+        setEmailUniqueError(msg);
+        setFieldErrors((prev) => ({ ...prev, email: msg }));
+      }
+      setErrorMsg(msg);
     } finally {
       setSubmitting(false);
     }
@@ -336,6 +723,17 @@ export default function ConsultantRegistrationForm() {
             <button
               type="button"
               onClick={() => {
+                isSubmittingRef.current = false;
+                draftTokenRef.current = "";
+                draftRefRef.current = "";
+                setDraftToken("");
+                setDraftRef("");
+                setAutoSaveStatus("idle");
+                setEmailUniqueError(null);
+                lastSavedJsonRef.current = "";
+                try {
+                  window.localStorage.removeItem(storageKey);
+                } catch {}
                 setSubmittedRef(null);
                 setOrganizationName("");
                 setContactNumber("");
@@ -351,6 +749,7 @@ export default function ConsultantRegistrationForm() {
                 setMatters([""]);
                 setDeclarantName("");
                 setDeclarantDesignation("");
+                setDeclaredAgreed(false);
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
               className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-blue-950 hover:bg-blue-900 rounded-xl shadow-xs transition-all inline-flex items-center justify-center gap-2"
@@ -604,16 +1003,36 @@ export default function ConsultantRegistrationForm() {
           {/* SECTION 1: CONSULTANCY FIRM & BASIC INFORMATION */}
           {/* ========================================================= */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-7 space-y-5">
-            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-              <Building2 className="w-5 h-5 text-blue-900" />
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
-                  Section 1: Consultant & Firm Information
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Primary corporate details of the consultancy practice or independent consultant.
-                </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <Building2 className="w-5 h-5 text-blue-900" />
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                    Section 1: Consultant & Firm Information
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Primary corporate details of the consultancy practice or independent consultant.
+                  </p>
+                </div>
               </div>
+              {(autoSaveStatus === "saving" || autoSaveStatus === "saved" || draftRef) && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-semibold text-slate-700 shrink-0 self-start sm:self-center">
+                  {autoSaveStatus === "saving" ? (
+                    <>
+                      <RefreshCw className="w-3 h-3 text-amber-600 animate-spin" />
+                      <span className="text-amber-700">Saving draft...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="w-3 h-3 text-emerald-600" />
+                      <span className="text-emerald-800">
+                        Draft Saved{draftRef ? ` (${draftRef})` : ""}
+                        {lastSavedTime ? ` • ${lastSavedTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
+                      </span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="space-y-4 text-xs">
@@ -668,15 +1087,29 @@ export default function ConsultantRegistrationForm() {
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (emailUniqueError) setEmailUniqueError(null);
+                        if (fieldErrors.email) {
+                          setFieldErrors((prev) => {
+                            const copy = { ...prev };
+                            delete copy.email;
+                            return copy;
+                          });
+                        }
+                      }}
+                      onBlur={handleEmailBlur}
                       placeholder="consultant@organization.lk"
-                      className={`w-full pl-9 pr-3.5 py-2.5 rounded-xl border bg-slate-50/50 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20 transition-all ${
-                        fieldErrors.email ? "border-rose-500 bg-rose-50/30" : "border-slate-200"
+                      className={`w-full pl-9 pr-9 py-2.5 rounded-xl border bg-slate-50/50 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20 transition-all ${
+                        fieldErrors.email || emailUniqueError ? "border-rose-500 bg-rose-50/30" : "border-slate-200"
                       }`}
                     />
+                    {checkingEmail && (
+                      <RefreshCw className="w-4 h-4 text-blue-900 animate-spin absolute right-3 top-3 pointer-events-none" />
+                    )}
                   </div>
-                  {fieldErrors.email && (
-                    <p className="text-rose-600 text-[11px] mt-1 font-medium">{fieldErrors.email}</p>
+                  {(emailUniqueError || fieldErrors.email) && (
+                    <p className="text-rose-600 text-[11px] mt-1 font-medium">{emailUniqueError || fieldErrors.email}</p>
                   )}
                 </div>
               </div>

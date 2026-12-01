@@ -213,29 +213,84 @@ export async function GET(request: NextRequest) {
     const totalWorkshopParticipants =
       participantsAggregation.length > 0 ? participantsAggregation[0].totalParticipants : 0;
 
-    // Clean up any stale duplicate drafts whose email already has an official submission
+    // Clean up any stale duplicate drafts whose email already has an official submission within the same form family
     const completedSubmissions = await Submission.find(submittedBaseMatch)
-      .select("questionnaireData.email questionnaireData.participant1.email")
+      .select("formId formSlug questionnaireData.email questionnaireData.participant1.email questionnaireData.participantCategory")
       .lean();
 
-    const submittedEmails = new Set<string>();
+    const submittedEmailsByForm = {
+      supplier: new Set<string>(),
+      consultant: new Set<string>(),
+      contractor: new Set<string>(),
+    };
+
     for (const sub of completedSubmissions) {
-      const q = (sub as any).questionnaireData || {};
+      const s = sub as any;
+      const q = s.questionnaireData || {};
+      const fid = s.formId || "";
+      const fslug = String(s.formSlug || "").toLowerCase();
+      const group: "supplier" | "consultant" | "contractor" =
+        fid === "RDA-SUPPLIER-Q" || fslug === "supplier"
+          ? "supplier"
+          : fid === "RDA-CONSULTANT-Q" ||
+            ["consultant", "consultor", "form3", "form-3"].includes(fslug) ||
+            q.participantCategory === "Consultant"
+          ? "consultant"
+          : "contractor";
+
       const e1 = q.email?.trim().toLowerCase();
       const e2 = q.participant1?.email?.trim().toLowerCase();
-      if (e1 && e1 !== "contact@rda.gov.lk") submittedEmails.add(e1);
-      if (e2 && e2 !== "contact@rda.gov.lk") submittedEmails.add(e2);
+      if (e1 && e1 !== "contact@rda.gov.lk") submittedEmailsByForm[group].add(e1);
+      if (e2 && e2 !== "contact@rda.gov.lk") submittedEmailsByForm[group].add(e2);
     }
 
-    if (submittedEmails.size > 0) {
-      const emailList = Array.from(submittedEmails);
-      await Submission.deleteMany({
-        status: "Draft",
-        $or: [
-          { "questionnaireData.email": { $in: emailList } },
-          { "questionnaireData.participant1.email": { $in: emailList } },
-        ],
-      }).catch(() => {});
+    const cleanupPromises: Promise<unknown>[] = [];
+    if (submittedEmailsByForm.supplier.size > 0) {
+      const list = Array.from(submittedEmailsByForm.supplier);
+      cleanupPromises.push(
+        Submission.deleteMany({
+          status: "Draft",
+          $and: [
+            { $or: [{ formId: "RDA-SUPPLIER-Q" }, { formSlug: "supplier" }] },
+            { $or: [{ "questionnaireData.email": { $in: list } }, { "questionnaireData.participant1.email": { $in: list } }] },
+          ],
+        }).catch(() => {})
+      );
+    }
+    if (submittedEmailsByForm.consultant.size > 0) {
+      const list = Array.from(submittedEmailsByForm.consultant);
+      cleanupPromises.push(
+        Submission.deleteMany({
+          status: "Draft",
+          $and: [
+            {
+              $or: [
+                { formId: "RDA-CONSULTANT-Q" },
+                { formSlug: { $in: ["consultant", "consultor", "form3", "form-3"] } },
+                { "questionnaireData.participantCategory": "Consultant" },
+              ],
+            },
+            { $or: [{ "questionnaireData.email": { $in: list } }, { "questionnaireData.participant1.email": { $in: list } }] },
+          ],
+        }).catch(() => {})
+      );
+    }
+    if (submittedEmailsByForm.contractor.size > 0) {
+      const list = Array.from(submittedEmailsByForm.contractor);
+      cleanupPromises.push(
+        Submission.deleteMany({
+          status: "Draft",
+          formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] },
+          submissionReference: { $not: /^(?:Supplier-|Consultant-)/i },
+          $or: [
+            { "questionnaireData.email": { $in: list } },
+            { "questionnaireData.participant1.email": { $in: list } },
+          ],
+        }).catch(() => {})
+      );
+    }
+    if (cleanupPromises.length > 0) {
+      await Promise.all(cleanupPromises);
     }
 
     // -------------------------------------------------------------------------

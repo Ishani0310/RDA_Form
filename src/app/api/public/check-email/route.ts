@@ -49,9 +49,28 @@ export async function GET(request: NextRequest) {
     };
 
     if (formSlug) {
-      const isSupplier = formSlug.toLowerCase() === "supplier" || formSlug.toUpperCase() === "RDA-SUPPLIER-Q";
+      const lowerSlug = formSlug.toLowerCase();
+      const upperSlug = formSlug.toUpperCase();
+      const isSupplier = lowerSlug === "supplier" || upperSlug === "RDA-SUPPLIER-Q";
+      const isConsultant =
+        lowerSlug === "consultant" ||
+        lowerSlug === "consultor" ||
+        lowerSlug === "form3" ||
+        lowerSlug === "form-3" ||
+        upperSlug === "RDA-CONSULTANT-Q";
       if (isSupplier) {
         query.formId = "RDA-SUPPLIER-Q";
+      } else if (isConsultant) {
+        query.$and = [
+          {
+            $or: [
+              { formId: "RDA-CONSULTANT-Q" },
+              { formSlug: { $in: ["consultant", "consultor", "form3", "form-3"] } },
+              { "questionnaireData.participantCategory": "Consultant" },
+              { submissionReference: { $regex: /^Consultant-/i } },
+            ],
+          },
+        ];
       } else {
         query.formId = { $ne: "RDA-SUPPLIER-Q" };
       }

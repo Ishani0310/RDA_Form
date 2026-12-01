@@ -47,6 +47,47 @@ export function isValidTokenFormat(token: string): boolean {
   return typeof token === "string" && /^[a-f0-9]{64}$/i.test(token.trim());
 }
 
+function getFormScopeFilter(
+  formId?: string,
+  formSlug?: string,
+  category?: string
+): Record<string, unknown> | null {
+  const fid = String(formId || "").trim().toUpperCase();
+  const slug = String(formSlug || "").trim().toLowerCase();
+  if (fid === "RDA-SUPPLIER-Q" || slug === "supplier") {
+    return { $or: [{ formId: "RDA-SUPPLIER-Q" }, { formSlug: "supplier" }] };
+  }
+  if (
+    fid === "RDA-CONSULTANT-Q" ||
+    slug === "consultant" ||
+    slug === "consultor" ||
+    slug === "form3" ||
+    slug === "form-3" ||
+    category === "Consultant"
+  ) {
+    return {
+      $or: [
+        { formId: "RDA-CONSULTANT-Q" },
+        { formSlug: { $in: ["consultant", "consultor", "form3", "form-3"] } },
+        { "questionnaireData.participantCategory": "Consultant" },
+        { submissionReference: { $regex: /^Consultant-/i } },
+      ],
+    };
+  }
+  return null;
+}
+
+function buildEmailMatchConditions(email: string): Record<string, unknown>[] {
+  const escaped = email.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+  const emailRegex = { $regex: `^${escaped}$`, $options: "i" };
+  return [
+    { "questionnaireData.email": emailRegex },
+    { "questionnaireData.participant1.email": emailRegex },
+    { "questionnaireData.supplierDetails.officialEmail": emailRegex },
+    { "questionnaireData._emailSentTo": emailRegex },
+  ];
+}
+
 // In-memory cache for published questionnaire schema (60s TTL) keyed by form identifier
 const publishedQuestionnaireCache = new Map<string, { item: any; timestamp: number }>();
 
@@ -230,9 +271,39 @@ export async function saveOrUpdateDraft(
     qData.supplierDetails?.district ||
     ""
   ).trim();
+  const targetFormIdentifier = (payload.formId || payload.formSlug || DEFAULT_QUESTIONNAIRE_CODE).trim();
+  const isSupplierForm =
+    payload.formId === "RDA-SUPPLIER-Q" ||
+    String(payload.formSlug || "").trim().toLowerCase() === "supplier";
+  const isConsultantForm =
+    payload.formId === "RDA-CONSULTANT-Q" ||
+    ["consultant", "consultor", "form3", "form-3"].includes(String(payload.formSlug || "").trim().toLowerCase()) ||
+    qData.participantCategory === "Consultant";
+  const isForm2OrForm3 = isSupplierForm || isConsultantForm;
+  const formScopeFilter = getFormScopeFilter(payload.formId, payload.formSlug, qData.participantCategory);
+
   const rawReg = (payload.registrationNumber || qData.ictadRegistrationNumber || "").trim();
-  const effectiveBusinessName = businessName || "New Registration Draft";
-  const effectiveRegNo = (rawReg || `DFT-${Date.now().toString().slice(-6)}`).toUpperCase();
+  const candidateEmailHint = (
+    (payload as any).email ||
+    qData.email ||
+    payload.contactOfficer?.email ||
+    ""
+  )
+    .trim()
+    .toLowerCase();
+  const effectiveBusinessName =
+    businessName ||
+    (isForm2OrForm3 && candidateEmailHint
+      ? isSupplierForm
+        ? `Draft Supplier (${candidateEmailHint})`
+        : `Draft Consultant (${candidateEmailHint})`
+      : "New Registration Draft");
+  const effectiveRegNo = (
+    rawReg ||
+    (isForm2OrForm3
+      ? `DFT-${Date.now().toString().slice(-6)}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`
+      : `DFT-${Date.now().toString().slice(-6)}`)
+  ).toUpperCase();
 
   // If an existing token is provided, verify and update
   if (existingToken && isValidTokenFormat(existingToken)) {
@@ -261,7 +332,15 @@ export async function saveOrUpdateDraft(
       }
 
       if (contractor && submission) {
-        if (businessName) contractor.businessName = businessName;
+        if (businessName) {
+          contractor.businessName = businessName;
+        } else if (
+          isForm2OrForm3 &&
+          candidateEmailHint &&
+          (!contractor.businessName || contractor.businessName === "New Registration Draft")
+        ) {
+          contractor.businessName = effectiveBusinessName;
+        }
         if (rawReg && rawReg.toUpperCase() !== contractor.registrationNumber) {
           const otherWithReg = await Contractor.findOne({
             registrationNumber: rawReg.toUpperCase(),
@@ -273,7 +352,11 @@ export async function saveOrUpdateDraft(
           contractor.registrationNumber = rawReg.toUpperCase();
         }
         if (payload.businessRegistrationNumber) contractor.businessRegistrationNumber = payload.businessRegistrationNumber.trim();
-        if (payload.cidaGrade || qData.cidaGrade) contractor.cidaGrade = (payload.cidaGrade || qData.cidaGrade) as any;
+        if (isConsultantForm) {
+          contractor.cidaGrade = "Consultant" as any;
+        } else if (payload.cidaGrade || qData.cidaGrade) {
+          contractor.cidaGrade = (payload.cidaGrade || qData.cidaGrade) as any;
+        }
         if (payload.primarySpeciality) contractor.primarySpeciality = payload.primarySpeciality.trim();
         if (province) contractor.province = province as any;
         if (district) contractor.district = district;
@@ -285,6 +368,14 @@ export async function saveOrUpdateDraft(
             phone: payload.contactOfficer?.phone?.trim() || qData.contactNumber?.trim() || contractor.contactOfficer?.phone || "",
             email: payload.contactOfficer?.email?.trim().toLowerCase() || qData.email?.trim().toLowerCase() || contractor.contactOfficer?.email || "",
           };
+        }
+
+        if (isSupplierForm) {
+          submission.formId = "RDA-SUPPLIER-Q";
+          submission.formSlug = "supplier";
+        } else if (isConsultantForm) {
+          submission.formId = "RDA-CONSULTANT-Q";
+          submission.formSlug = "consultant";
         }
 
         if (province) submission.provincialOffice = province;
@@ -305,15 +396,18 @@ export async function saveOrUpdateDraft(
         ).trim().toLowerCase();
 
         if (candidateEmail && candidateEmail !== "contact@rda.gov.lk" && candidateEmail !== "contact@contractor.lk") {
-          const existingSubmittedByEmail = await Submission.findOne({
+          const emailMatches = buildEmailMatchConditions(candidateEmail);
+          const submittedQuery: Record<string, unknown> = {
             _id: { $ne: submission._id },
             status: { $in: ["Submitted", "Under_Review", "Verified"] },
-            $or: [
-              { "questionnaireData.email": candidateEmail },
-              { "questionnaireData.participant1.email": candidateEmail },
-              { "questionnaireData._emailSentTo": candidateEmail },
-            ],
-          }).select("submissionReference").lean();
+            ...(formScopeFilter
+              ? { $and: [{ $or: emailMatches }, formScopeFilter] }
+              : { $or: emailMatches.slice(0, 3) }),
+          };
+
+          const existingSubmittedByEmail = await Submission.findOne(submittedQuery)
+            .select("submissionReference")
+            .lean();
 
           if (existingSubmittedByEmail) {
             // Clean up this draft immediately so it does not linger in the database or admin account
@@ -326,6 +420,29 @@ export async function saveOrUpdateDraft(
             throw new Error(
               `The email address "${candidateEmail}" has already been used for an official submission (${(existingSubmittedByEmail as any).submissionReference}). Each organization may only submit once per email address.`
             );
+          }
+
+          // For Form 2 / Form 3: enforce strict 1 draft per email within the same form
+          if (isForm2OrForm3 && formScopeFilter) {
+            const otherDraftsSameEmail = await Submission.find({
+              _id: { $ne: submission._id },
+              status: "Draft",
+              $and: [{ $or: emailMatches }, formScopeFilter],
+            })
+              .select("_id contractor")
+              .lean();
+
+            if (otherDraftsSameEmail.length > 0) {
+              const dupIds = otherDraftsSameEmail.map((d: any) => d._id);
+              const dupConIds = otherDraftsSameEmail
+                .map((d: any) => d.contractor)
+                .filter((cId: any) => cId && cId.toString() !== contractor._id.toString());
+              await Promise.all([
+                Submission.deleteMany({ _id: { $in: dupIds } }),
+                DraftToken.deleteMany({ submission: { $in: dupIds } }),
+                Contractor.deleteMany({ _id: { $in: dupConIds }, status: "Draft" }),
+              ]).catch(() => { });
+            }
           }
         }
 
@@ -367,15 +484,18 @@ export async function saveOrUpdateDraft(
   // Creating or resuming draft session
   // Enforce one submission per email address
   const candidateEmail = ((payload as any).email || qData.email || payload.contactOfficer?.email || "").trim().toLowerCase();
-  if (candidateEmail) {
-    const existingSubmittedByEmail = await Submission.findOne({
+  if (candidateEmail && candidateEmail !== "contact@rda.gov.lk" && candidateEmail !== "contact@contractor.lk") {
+    const emailMatches = buildEmailMatchConditions(candidateEmail);
+    const submittedCheckQuery: Record<string, unknown> = {
       status: { $in: ["Submitted", "Under_Review", "Verified"] },
-      $or: [
-        { "questionnaireData.email": candidateEmail },
-        { "questionnaireData.participant1.email": candidateEmail },
-        { "questionnaireData._emailSentTo": candidateEmail },
-      ],
-    }).select("submissionReference").lean();
+      ...(formScopeFilter
+        ? { $and: [{ $or: emailMatches }, formScopeFilter] }
+        : { $or: emailMatches.slice(0, 3) }),
+    };
+
+    const existingSubmittedByEmail = await Submission.findOne(submittedCheckQuery)
+      .select("submissionReference")
+      .lean();
 
     if (existingSubmittedByEmail) {
       throw new Error(
@@ -411,8 +531,13 @@ export async function saveOrUpdateDraft(
     );
   }
 
-  if (effectiveBusinessName && effectiveBusinessName !== "New Registration Draft") {
-    const escaped = effectiveBusinessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+  // For Form 2 / Form 3, enforce uniqueness strictly per email when email is provided;
+  // only match by businessName when candidateEmail is not yet provided.
+  const shouldMatchByOrgName =
+    !isForm2OrForm3 || !candidateEmail || candidateEmail === "contact@rda.gov.lk" || candidateEmail === "contact@contractor.lk";
+
+  if (shouldMatchByOrgName && businessName && effectiveBusinessName !== "New Registration Draft") {
+    const escaped = businessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
     draftQueryConditions.push({ "questionnaireData.organizationName": { $regex: `^${escaped}$`, $options: "i" } });
     draftQueryConditions.push({ "questionnaireData.supplierDetails.companyName": { $regex: `^${escaped}$`, $options: "i" } });
   }
@@ -422,10 +547,14 @@ export async function saveOrUpdateDraft(
   }
 
   if (draftQueryConditions.length > 0) {
-    existingDraftSub = await Submission.findOne({
+    const draftFindQuery: Record<string, unknown> = {
       status: "Draft",
-      $or: draftQueryConditions,
-    }).sort({ updatedAt: -1, createdAt: -1 });
+      ...(formScopeFilter
+        ? { $and: [{ $or: draftQueryConditions }, formScopeFilter] }
+        : { $or: draftQueryConditions }),
+    };
+
+    existingDraftSub = await Submission.findOne(draftFindQuery).sort({ updatedAt: -1, createdAt: -1 });
   }
 
   if (existingDraftSub) {
@@ -524,8 +653,12 @@ export async function saveOrUpdateDraft(
           { "questionnaireData.supplierDetails.officialEmail": emailRegex }
         );
       }
-      if (effectiveBusinessName && effectiveBusinessName !== "New Registration Draft") {
-        const escaped = effectiveBusinessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+      if (
+        (!isForm2OrForm3 || !candidateEmail) &&
+        businessName &&
+        effectiveBusinessName !== "New Registration Draft"
+      ) {
+        const escaped = businessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
         dupConditions.push(
           { "questionnaireData.organizationName": { $regex: `^${escaped}$`, $options: "i" } },
           { "questionnaireData.supplierDetails.companyName": { $regex: `^${escaped}$`, $options: "i" } }
@@ -533,11 +666,14 @@ export async function saveOrUpdateDraft(
       }
 
       if (dupConditions.length > 0) {
-        const dupDrafts = await Submission.find({
+        const dupFindQuery: Record<string, unknown> = {
           _id: { $ne: existingDraftSub._id },
           status: "Draft",
-          $or: dupConditions,
-        }).select("_id contractor").lean();
+          ...(formScopeFilter
+            ? { $and: [{ $or: dupConditions }, formScopeFilter] }
+            : { $or: dupConditions }),
+        };
+        const dupDrafts = await Submission.find(dupFindQuery).select("_id contractor").lean();
 
         if (dupDrafts.length > 0) {
           const dupSubIds = dupDrafts.map((d: any) => d._id);
@@ -578,13 +714,37 @@ export async function saveOrUpdateDraft(
   // Create or reuse draft contractor record
   let contractor = await Contractor.findOne({ registrationNumber: effectiveRegNo, status: "Draft" });
 
+  // Check active published questionnaire from fast in-memory cache
+  const activePublished = await getCachedPublishedQuestionnaire(targetFormIdentifier);
+
+  const effectiveFormId = isSupplierForm
+    ? "RDA-SUPPLIER-Q"
+    : isConsultantForm
+    ? "RDA-CONSULTANT-Q"
+    : (activePublished?.code || payload.formId || DEFAULT_QUESTIONNAIRE_CODE);
+  const effectiveFormSlug = isSupplierForm
+    ? "supplier"
+    : isConsultantForm
+    ? "consultant"
+    : (activePublished?.slug || payload.formSlug || "contractor");
+
   if (!contractor) {
     contractor = await Contractor.create({
       registrationNumber: effectiveRegNo,
       businessName: effectiveBusinessName,
       businessRegistrationNumber: payload.businessRegistrationNumber?.trim() || "",
-      cidaGrade: ((payload.cidaGrade || qData.cidaGrade) as any) || "Pending",
-      primarySpeciality: payload.primarySpeciality?.trim() || (qData.willParticipate === "No" ? "Non-Attendee" : ""),
+      cidaGrade: isConsultantForm
+        ? ("Consultant" as any)
+        : (((payload.cidaGrade || qData.cidaGrade) as any) || "Pending"),
+      primarySpeciality:
+        payload.primarySpeciality?.trim() ||
+        (isSupplierForm
+          ? `${qData.supplierType || "Material"} Supplier`
+          : isConsultantForm
+          ? "Consultancy Services"
+          : qData.willParticipate === "No"
+          ? "Non-Attendee"
+          : ""),
       province: (province || "Western Province") as any,
       district: district || payload.district?.trim() || "",
       contactOfficer: {
@@ -594,22 +754,17 @@ export async function saveOrUpdateDraft(
         email: payload.contactOfficer?.email?.trim().toLowerCase() || qData.email?.trim().toLowerCase() || "",
       },
       status: "Draft",
+      metadata: isForm2OrForm3
+        ? {
+            formId: effectiveFormId,
+            formSlug: effectiveFormSlug,
+            isNewSupplierForm: isSupplierForm,
+            isConsultantForm,
+          }
+        : undefined,
       isDemoRecord: false,
     });
   }
-
-  // Check active published questionnaire from fast in-memory cache
-  const targetFormIdentifier = (payload.formId || payload.formSlug || DEFAULT_QUESTIONNAIRE_CODE).trim();
-  const activePublished = await getCachedPublishedQuestionnaire(targetFormIdentifier);
-
-  const effectiveFormId = activePublished?.code || (payload.formId || DEFAULT_QUESTIONNAIRE_CODE);
-  const effectiveFormSlug = activePublished?.slug || (payload.formSlug || "contractor");
-  const isSupplierForm = effectiveFormId === "RDA-SUPPLIER-Q" || effectiveFormSlug === "supplier";
-  const isConsultantForm =
-    effectiveFormId === "RDA-CONSULTANT-Q" ||
-    effectiveFormSlug === "consultant" ||
-    effectiveFormSlug === "consultor" ||
-    payload.questionnaireData?.participantCategory === "Consultant";
 
   // Generate permanent registration reference number (retained through full lifecycle)
   const permanentRef = isSupplierForm
@@ -661,8 +816,12 @@ export async function saveOrUpdateDraft(
       { "questionnaireData.supplierDetails.officialEmail": emailRegex }
     );
   }
-  if (effectiveBusinessName && effectiveBusinessName !== "New Registration Draft") {
-    const escaped = effectiveBusinessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
+  if (
+    (!isForm2OrForm3 || !candidateEmail) &&
+    businessName &&
+    effectiveBusinessName !== "New Registration Draft"
+  ) {
+    const escaped = businessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
     postCreateDupConditions.push(
       { "questionnaireData.organizationName": { $regex: `^${escaped}$`, $options: "i" } },
       { "questionnaireData.supplierDetails.companyName": { $regex: `^${escaped}$`, $options: "i" } }
@@ -670,11 +829,14 @@ export async function saveOrUpdateDraft(
   }
 
   if (postCreateDupConditions.length > 0) {
-    const olderDupDrafts = await Submission.find({
+    const postCreateDupQuery: Record<string, unknown> = {
       _id: { $ne: submission._id },
       status: "Draft",
-      $or: postCreateDupConditions,
-    }).select("_id contractor").lean();
+      ...(formScopeFilter
+        ? { $and: [{ $or: postCreateDupConditions }, formScopeFilter] }
+        : { $or: postCreateDupConditions }),
+    };
+    const olderDupDrafts = await Submission.find(postCreateDupQuery).select("_id contractor").lean();
 
     if (olderDupDrafts.length > 0) {
       const olderSubIds = olderDupDrafts.map((d: any) => d._id);
@@ -689,16 +851,33 @@ export async function saveOrUpdateDraft(
     }
   }
 
-  // Real-time alert: contractor started filling registration form
+  // Real-time alert: stakeholder started filling registration form
+  const draftNotifyTitle = isSupplierForm
+    ? "Supplier Registration Started"
+    : isConsultantForm
+    ? "Consultant Registration Started"
+    : "Registration Form Started";
+  const draftNotifyLink = isSupplierForm
+    ? `/supplier-submissions?ref=${encodeURIComponent(permanentRef)}`
+    : isConsultantForm
+    ? `/consultants?ref=${encodeURIComponent(permanentRef)}`
+    : `/submissions?ref=${encodeURIComponent(permanentRef)}`;
+  const draftNotifyCategory = isSupplierForm
+    ? "Supplier"
+    : isConsultantForm
+    ? "Consultant"
+    : (payload.questionnaireData?.participantCategory || "Contractor");
+
   createNotification({
     type: "DRAFT",
-    title: "Registration Form Started",
-    message: `${contractor.businessName && contractor.businessName !== "New Registration Draft" ? contractor.businessName : "A stakeholder"} started filling registration form (${permanentRef})`,
+    title: draftNotifyTitle,
+    message: `${contractor.businessName && contractor.businessName !== "New Registration Draft" ? contractor.businessName : "A stakeholder"} started filling ${isSupplierForm ? "Supplier Form 2" : isConsultantForm ? "Consultant Form 3" : "registration form"} (${permanentRef})`,
     reference: permanentRef,
-    link: `/submissions?ref=${encodeURIComponent(permanentRef)}`,
+    link: draftNotifyLink,
     metadata: {
       submissionReference: permanentRef,
-      category: payload.questionnaireData?.participantCategory || "Contractor",
+      category: draftNotifyCategory,
+      formId: effectiveFormId,
     },
   }).catch(() => { });
 
@@ -964,6 +1143,21 @@ export async function submitFinalDeclaration(
   const rawQ = ((latestQuestionnaireData && Object.keys(latestQuestionnaireData).length > 0)
     ? latestQuestionnaireData
     : (submission.questionnaireData as Record<string, any>)) || {};
+
+  const isSupplierForm =
+    targetFormCode === "RDA-SUPPLIER-Q" ||
+    submission.formSlug === "supplier" ||
+    rawQ.participantCategory === "Supplier";
+  const isConsultantForm =
+    targetFormCode === "RDA-CONSULTANT-Q" ||
+    ["consultant", "consultor", "form3", "form-3"].includes(String(submission.formSlug || "").toLowerCase()) ||
+    rawQ.participantCategory === "Consultant";
+  const formScopeFilter = getFormScopeFilter(
+    isSupplierForm ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : targetFormCode,
+    submission.formSlug,
+    rawQ.participantCategory
+  );
+
   if (rawQ && Object.keys(rawQ).length > 0) {
     const normalizedQ = normalizeQuestionnaireData(rawQ);
 
@@ -980,7 +1174,13 @@ export async function submitFinalDeclaration(
 
     submission.questionnaireData = normalizedQ as unknown as Record<string, unknown>;
     submission.schemaVersion = activePublished?.version || submission.schemaVersion || "2.0.0-official-form";
-    if (activePublished) {
+    if (isSupplierForm) {
+      submission.formId = "RDA-SUPPLIER-Q";
+      submission.formSlug = "supplier";
+    } else if (isConsultantForm) {
+      submission.formId = "RDA-CONSULTANT-Q";
+      submission.formSlug = "consultant";
+    } else if (activePublished) {
       submission.formId = activePublished.code;
       submission.formSlug = activePublished.slug;
       submission.questionnaireId = activePublished._id;
@@ -993,7 +1193,7 @@ export async function submitFinalDeclaration(
     if (normalizedQ.participantCategory === "Supplier" && normalizedQ.supplierDetails?.companyName) {
       contractor.businessName = normalizedQ.supplierDetails.companyName;
     }
-    if (normalizedQ.participantCategory === "Supplier") {
+    if (isSupplierForm || normalizedQ.participantCategory === "Supplier") {
       if (normalizedQ.supplierDetails?.province) {
         contractor.province = normalizedQ.supplierDetails.province as any;
         submission.provincialOffice = normalizedQ.supplierDetails.province;
@@ -1003,6 +1203,23 @@ export async function submitFinalDeclaration(
       }
       if (normalizedQ.supplierDetails?.materialsSupplied?.length) {
         contractor.primarySpeciality = normalizedQ.supplierDetails.materialsSupplied.join(", ");
+      } else if ((normalizedQ as any).supplierType) {
+        contractor.primarySpeciality = `${(normalizedQ as any).supplierType} Supplier`;
+      }
+      if (!contractor.registrationNumber || contractor.registrationNumber.startsWith("DFT-")) {
+        contractor.registrationNumber = `SUP-${Date.now().toString().slice(-6)}`;
+      }
+    } else if (isConsultantForm) {
+      contractor.cidaGrade = "Consultant" as any;
+      contractor.primarySpeciality =
+        (typeof (normalizedQ as any).consultancySpecialty === "string"
+          ? (normalizedQ as any).consultancySpecialty
+          : "") ||
+        (Array.isArray(normalizedQ.areasOfSpecialty) && normalizedQ.areasOfSpecialty.length > 0
+          ? normalizedQ.areasOfSpecialty.join(", ")
+          : "Consultancy Services");
+      if (!contractor.registrationNumber || contractor.registrationNumber.startsWith("DFT-")) {
+        contractor.registrationNumber = `CON-${Date.now().toString().slice(-6)}`;
       }
     } else if (normalizedQ.participantCategory === "Government Officer") {
       contractor.primarySpeciality = "Government Stakeholder";
@@ -1052,15 +1269,18 @@ export async function submitFinalDeclaration(
   ).trim().toLowerCase();
 
   if (targetEmailToCheck) {
-    const duplicateEmailSub = await Submission.findOne({
+    const emailMatches = buildEmailMatchConditions(targetEmailToCheck);
+    const dupEmailQuery: Record<string, unknown> = {
       _id: { $ne: submission._id },
       status: { $in: ["Submitted", "Under_Review", "Verified"] },
-      $or: [
-        { "questionnaireData.email": targetEmailToCheck },
-        { "questionnaireData.participant1.email": targetEmailToCheck },
-        { "questionnaireData._emailSentTo": targetEmailToCheck },
-      ],
-    }).select("submissionReference").lean();
+      ...(formScopeFilter
+        ? { $and: [{ $or: emailMatches }, formScopeFilter] }
+        : { $or: emailMatches.slice(0, 3) }),
+    };
+
+    const duplicateEmailSub = await Submission.findOne(dupEmailQuery)
+      .select("submissionReference")
+      .lean();
 
     if (duplicateEmailSub) {
       // Clean up this draft immediately so it does not duplicate in admin account
@@ -1101,14 +1321,15 @@ export async function submitFinalDeclaration(
 
   // Clean up any remaining draft submissions with this same email to prevent duplicates in admin account
   if (targetEmailToCheck && targetEmailToCheck !== "contact@rda.gov.lk") {
-    const staleDrafts = await Submission.find({
+    const emailMatches = buildEmailMatchConditions(targetEmailToCheck);
+    const staleQuery: Record<string, unknown> = {
       status: "Draft",
       _id: { $ne: submission._id },
-      $or: [
-        { "questionnaireData.email": targetEmailToCheck },
-        { "questionnaireData.participant1.email": targetEmailToCheck },
-      ],
-    }).select("_id contractor").lean();
+      ...(formScopeFilter
+        ? { $and: [{ $or: emailMatches }, formScopeFilter] }
+        : { $or: emailMatches.slice(0, 2) }),
+    };
+    const staleDrafts = await Submission.find(staleQuery).select("_id contractor").lean();
 
     if (staleDrafts.length > 0) {
       const draftIds = staleDrafts.map((d) => d._id);
@@ -1142,17 +1363,28 @@ export async function submitFinalDeclaration(
     },
   }).catch((err) => console.error("Non-blocking audit log error:", err));
 
-  // Real-time alert: contractor successfully submitted registration form
+  // Real-time alert: stakeholder successfully submitted registration form
+  const submitNotifyTitle = isSupplierForm
+    ? "New Supplier Registration Submitted"
+    : isConsultantForm
+    ? "New Consultant Registration Submitted"
+    : "New Registration Submitted";
+  const submitNotifyLink = isSupplierForm
+    ? `/supplier-submissions?ref=${encodeURIComponent(officialSubmissionRef)}`
+    : isConsultantForm
+    ? `/consultants?ref=${encodeURIComponent(officialSubmissionRef)}`
+    : `/submissions?ref=${encodeURIComponent(officialSubmissionRef)}`;
+
   createNotification({
     type: "SUBMISSION",
-    title: "New Registration Submitted",
+    title: submitNotifyTitle,
     message: `${contractor.businessName || "Stakeholder"} has submitted official registration (${officialSubmissionRef})`,
     reference: officialSubmissionRef,
-    link: `/submissions?ref=${encodeURIComponent(officialSubmissionRef)}`,
+    link: submitNotifyLink,
     metadata: {
       registrationNumber: contractor.registrationNumber,
       submissionReference: officialSubmissionRef,
-      category: rawQ.participantCategory || "Contractor",
+      category: isSupplierForm ? "Supplier" : isConsultantForm ? "Consultant" : (rawQ.participantCategory || "Contractor"),
       attendance: rawQ.willParticipate || "Yes",
     },
   }).catch(() => { });
@@ -1293,6 +1525,12 @@ export async function submitDirectDeclaration(
     ""
   ).trim().toLowerCase();
 
+  const directFormScopeFilter = getFormScopeFilter(
+    isNewForm2 ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : targetFormCode,
+    targetFormSlug,
+    normalizedQ.participantCategory
+  );
+
   const [permanentRef, activePublished, duplicateCheck, duplicateEmailCheck] = await Promise.all([
     isNewForm2
       ? generateSupplierRegistrationReference(new Date().getFullYear())
@@ -1306,16 +1544,27 @@ export async function submitDirectDeclaration(
     candidateEmail
       ? Submission.findOne({
         status: { $in: ["Submitted", "Under_Review", "Verified"] },
-        ...(isNewForm2
-          ? { $or: [{ formId: "RDA-SUPPLIER-Q" }, { formSlug: "supplier" }] }
-          : isConsultantForm
-            ? { $or: [{ formId: "RDA-CONSULTANT-Q" }, { formSlug: "consultant" }] }
-            : { formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] } }),
-        $or: [
-          { "questionnaireData.email": candidateEmail },
-          { "questionnaireData.participant1.email": candidateEmail },
-          { "questionnaireData._emailSentTo": candidateEmail },
-        ],
+        ...(directFormScopeFilter
+          ? {
+              $and: [
+                directFormScopeFilter,
+                {
+                  $or: [
+                    { "questionnaireData.email": candidateEmail },
+                    { "questionnaireData.participant1.email": candidateEmail },
+                    { "questionnaireData._emailSentTo": candidateEmail },
+                  ],
+                },
+              ],
+            }
+          : {
+              formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] },
+              $or: [
+                { "questionnaireData.email": candidateEmail },
+                { "questionnaireData.participant1.email": candidateEmail },
+                { "questionnaireData._emailSentTo": candidateEmail },
+              ],
+            }),
       }).select("submissionReference").lean()
       : Promise.resolve(null),
   ]);
@@ -1344,7 +1593,12 @@ export async function submitDirectDeclaration(
       { "questionnaireData.supplierDetails.officialEmail": emailRegex }
     );
   }
-  if (businessName && businessName !== "Registered Organization" && businessName !== "New Registration Draft") {
+  if (
+    (!(isNewForm2 || isConsultantForm) || !candidateEmail) &&
+    businessName &&
+    businessName !== "Registered Organization" &&
+    businessName !== "New Registration Draft"
+  ) {
     const escapedOrg = businessName.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, "\\$&");
     draftLookupConditions.push(
       { "questionnaireData.organizationName": { $regex: `^${escapedOrg}$`, $options: "i" } },
@@ -1354,10 +1608,13 @@ export async function submitDirectDeclaration(
 
   let existingDraftToPromote = null;
   if (draftLookupConditions.length > 0) {
-    existingDraftToPromote = await Submission.findOne({
+    const promoteQuery: Record<string, unknown> = {
       status: "Draft",
-      $or: draftLookupConditions,
-    }).sort({ updatedAt: -1, createdAt: -1 });
+      ...(directFormScopeFilter
+        ? { $and: [{ $or: draftLookupConditions }, directFormScopeFilter] }
+        : { $or: draftLookupConditions }),
+    };
+    existingDraftToPromote = await Submission.findOne(promoteQuery).sort({ updatedAt: -1, createdAt: -1 });
   }
 
   let finalRef = permanentRef;
@@ -1410,6 +1667,13 @@ export async function submitDirectDeclaration(
     existingDraftToPromote.updatedAt = submittedAt;
     existingDraftToPromote.createdAt = submittedAt;
     existingDraftToPromote.provincialOffice = province;
+    if (isNewForm2) {
+      existingDraftToPromote.formId = "RDA-SUPPLIER-Q";
+      existingDraftToPromote.formSlug = "supplier";
+    } else if (isConsultantForm) {
+      existingDraftToPromote.formId = "RDA-CONSULTANT-Q";
+      existingDraftToPromote.formSlug = "consultant";
+    }
     existingDraftToPromote.questionnaireData = normalizedQ as unknown as Record<string, unknown>;
     existingDraftToPromote.isViewed = false;
     existingDraftToPromote.editRequested = false;
@@ -1474,12 +1738,15 @@ export async function submitDirectDeclaration(
 
   // Clean up any remaining draft submissions with this same email to prevent duplicates in admin account
   if (candidateEmail && candidateEmail !== "contact@rda.gov.lk") {
+    const emailMatches = [
+      { "questionnaireData.email": candidateEmail },
+      { "questionnaireData.participant1.email": candidateEmail },
+    ];
     const staleDrafts = await Submission.find({
       status: "Draft",
-      $or: [
-        { "questionnaireData.email": candidateEmail },
-        { "questionnaireData.participant1.email": candidateEmail },
-      ],
+      ...(directFormScopeFilter
+        ? { $and: [{ $or: emailMatches }, directFormScopeFilter] }
+        : { $or: emailMatches }),
     }).select("_id contractor").lean();
 
     if (staleDrafts.length > 0) {
@@ -1512,17 +1779,28 @@ export async function submitDirectDeclaration(
     },
   }).catch((err) => console.error("Non-blocking audit log error:", err));
 
-  // Real-time alert: contractor successfully submitted registration form
+  // Real-time alert: stakeholder successfully submitted registration form
+  const directNotifyTitle = isNewForm2
+    ? "New Supplier Registration Submitted"
+    : isConsultantForm
+    ? "New Consultant Registration Submitted"
+    : "New Registration Submitted";
+  const directNotifyLink = isNewForm2
+    ? `/supplier-submissions?ref=${encodeURIComponent(finalRef)}`
+    : isConsultantForm
+    ? `/consultants?ref=${encodeURIComponent(finalRef)}`
+    : `/submissions?ref=${encodeURIComponent(finalRef)}`;
+
   createNotification({
     type: "SUBMISSION",
-    title: "New Registration Submitted",
+    title: directNotifyTitle,
     message: `${businessName || "Stakeholder"} has submitted official registration (${finalRef})`,
     reference: finalRef,
-    link: `/submissions?ref=${encodeURIComponent(finalRef)}`,
+    link: directNotifyLink,
     metadata: {
       registrationNumber,
       submissionReference: finalRef,
-      category: payload.questionnaireData?.participantCategory || "Contractor",
+      category: isNewForm2 ? "Supplier" : isConsultantForm ? "Consultant" : (payload.questionnaireData?.participantCategory || "Contractor"),
       attendance: payload.questionnaireData?.willParticipate || "Yes",
     },
   }).catch(() => { });
@@ -1654,7 +1932,7 @@ export async function deduplicateDraftSubmissions(): Promise<number> {
   await connectToDatabase();
 
   const allDrafts = await Submission.find({ status: "Draft" })
-    .select("_id submissionReference contractor questionnaireData createdAt updatedAt")
+    .select("_id submissionReference formId formSlug contractor questionnaireData createdAt updatedAt")
     .sort({ updatedAt: -1, createdAt: -1 })
     .lean();
 
@@ -1669,6 +1947,15 @@ export async function deduplicateDraftSubmissions(): Promise<number> {
 
   for (const draft of allDrafts) {
     const q = (draft.questionnaireData || {}) as Record<string, any>;
+    const fid = (draft as any).formId || "";
+    const fslug = String((draft as any).formSlug || "").toLowerCase();
+    const isForm2 = fid === "RDA-SUPPLIER-Q" || fslug === "supplier";
+    const isForm3 =
+      fid === "RDA-CONSULTANT-Q" ||
+      ["consultant", "consultor", "form3", "form-3"].includes(fslug) ||
+      q.participantCategory === "Consultant";
+    const formPrefix = isForm2 ? "supplier:" : isForm3 ? "consultant:" : "";
+
     const email = (
       q.email ||
       q.participant1?.email ||
@@ -1684,12 +1971,12 @@ export async function deduplicateDraftSubmissions(): Promise<number> {
 
     const contractorIdStr = draft.contractor ? draft.contractor.toString() : "";
 
-    // Determine uniqueness key: prioritize email, fallback to org name if both present
+    // Determine uniqueness key: prioritize email, fallback to org name if no email
     let key = "";
     if (email && email !== "contact@rda.gov.lk" && email !== "contact@contractor.lk") {
-      key = `email:${email}`;
+      key = `${formPrefix}email:${email}`;
     } else if (org && org !== "new registration draft") {
-      key = `org:${org}`;
+      key = `${formPrefix}org:${org}`;
     }
 
     if (key) {

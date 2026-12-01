@@ -109,6 +109,7 @@ const CATEGORY_OPTIONS = [
   "All Categories",
   "Contractor",
   "Supplier",
+  "Consultant",
   "Government Officer",
 ];
 
@@ -1168,6 +1169,15 @@ function SubmissionsContent() {
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-100 text-purple-900 border border-purple-200/60">
           <Truck className="w-3 h-3 text-purple-700" />
           Supplier
+        </span>
+      );
+    }
+
+    if (cat === "Consultant" || sub.category === "Consultant" || sub.ref?.startsWith("Consultant-")) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-100 text-indigo-900 border border-indigo-200/60">
+          <Briefcase className="w-3 h-3 text-indigo-700" />
+          Consultant
         </span>
       );
     }
