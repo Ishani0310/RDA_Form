@@ -537,12 +537,6 @@ export default function ContractorsPage() {
             <div class="field-value font-bold">${escapeHtml(q.generalExperience)}</div>
           </div>
           ` : ""}
-          ${q.hasRdaOrIcdpExperience ? `
-          <div>
-            <div class="field-label">RDA / ICDP Experience</div>
-            <div class="field-value font-bold">${escapeHtml(q.hasRdaOrIcdpExperience === "Yes" ? `Yes (${q.rdaIcdpExperienceType || "RDA/ICDP"}${q.rdaIcdpProjectDetails ? ` - ${q.rdaIcdpProjectDetails}` : ""})` : "No")}</div>
-          </div>
-          ` : ""}
           ${q.hasOngoingContracts ? `
           <div>
             <div class="field-label">Ongoing RDA Contracts</div>
@@ -550,6 +544,31 @@ export default function ContractorsPage() {
           </div>
           ` : ""}
         </div>
+        ${q.hasRdaOrIcdpExperience ? `
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+          <div class="field-label">RDA / ICDP Experience</div>
+          ${
+            q.hasRdaOrIcdpExperience === "Yes"
+              ? `
+                <div class="field-value font-bold">Yes (${escapeHtml(q.rdaIcdpExperienceType || "RDA/ICDP")})</div>
+                ${
+                  q.rdaIcdpProjectDetails
+                    ? `<div style="margin-top: 4px; font-size: 8.5pt; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 8px; line-height: 1.45;">
+                        <span style="font-size: 7pt; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">Project Details:</span>
+                        ${String(q.rdaIcdpProjectDetails)
+                          .split(/\r?\n/)
+                          .map((l: string) => l.trim())
+                          .filter(Boolean)
+                          .map((l: string) => `<div style="margin-top: 2px;">${escapeHtml(l)}</div>`)
+                          .join("")}
+                      </div>`
+                    : ""
+                }
+              `
+              : `<div class="field-value font-bold">No</div>`
+          }
+        </div>
+        ` : ""}
         ${specialties.length > 0 ? `
         <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
           <div class="field-label">Areas of Technical Specialty:</div>
@@ -2064,13 +2083,21 @@ export default function ContractorsPage() {
                         </div>
                       )}
                       {q.hasRdaOrIcdpExperience && (
-                        <div>
+                        <div className="sm:col-span-2 pt-2 border-t border-slate-100">
                           <span className="text-slate-500 font-medium">RDA / ICDP Experience:</span>
                           <p className="font-bold text-slate-900 mt-0.5">
                             {q.hasRdaOrIcdpExperience === "Yes"
-                              ? `Yes (${q.rdaIcdpExperienceType || "RDA/ICDP"}${q.rdaIcdpProjectDetails ? ` - ${q.rdaIcdpProjectDetails}` : ""})`
+                              ? `Yes (${q.rdaIcdpExperienceType || "RDA/ICDP"})`
                               : "No"}
                           </p>
+                          {q.hasRdaOrIcdpExperience === "Yes" && q.rdaIcdpProjectDetails && (
+                            <div className="mt-1.5 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-lg p-2.5 whitespace-pre-line">
+                              <span className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                Project Details
+                              </span>
+                              {q.rdaIcdpProjectDetails}
+                            </div>
+                          )}
                         </div>
                       )}
                       {q.hasOngoingContracts && (

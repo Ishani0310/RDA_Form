@@ -2269,13 +2269,22 @@ function SubmissionsContent() {
                           </div>
                         )}
                         {selectedSub.questionnaireData.hasRdaOrIcdpExperience && (
-                          <div>
+                          <div className="col-span-full pt-2 border-t border-slate-200/70">
                             <span className="text-slate-500 text-[10px] uppercase font-bold">RDA / ICDP Experience</span>
-                            <p className="font-semibold text-slate-800">
+                            <p className="font-semibold text-slate-800 mt-0.5">
                               {selectedSub.questionnaireData.hasRdaOrIcdpExperience === "Yes"
-                                ? `Yes (${selectedSub.questionnaireData.rdaIcdpExperienceType || "RDA/ICDP"}${selectedSub.questionnaireData.rdaIcdpProjectDetails ? ` - ${selectedSub.questionnaireData.rdaIcdpProjectDetails}` : ""})`
+                                ? `Yes (${selectedSub.questionnaireData.rdaIcdpExperienceType || "RDA/ICDP"})`
                                 : "No"}
                             </p>
+                            {selectedSub.questionnaireData.hasRdaOrIcdpExperience === "Yes" &&
+                              selectedSub.questionnaireData.rdaIcdpProjectDetails && (
+                                <div className="mt-1.5 text-xs text-slate-700 bg-white border border-slate-200 rounded-lg p-2.5 whitespace-pre-line">
+                                  <span className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                    Project Details
+                                  </span>
+                                  {selectedSub.questionnaireData.rdaIcdpProjectDetails}
+                                </div>
+                              )}
                           </div>
                         )}
                         {selectedSub.questionnaireData.hasOngoingContracts && (

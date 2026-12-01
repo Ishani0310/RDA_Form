@@ -30,6 +30,33 @@ export function escapeHtml(str: any): string {
     .replace(/'/g, "&#039;");
 }
 
+function formatRdaExperienceHtml(q: any): string {
+  if (q.hasRdaOrIcdpExperience === "Yes") {
+    const expType = q.rdaIcdpExperienceType ? `(${escapeHtml(q.rdaIcdpExperienceType)})` : "(RDA/ICDP)";
+    const details = (q.rdaIcdpProjectDetails || "").trim();
+    if (!details) {
+      return `<div class="field-value"><strong>Yes</strong> ${expType}</div>`;
+    }
+    const detailLines = details
+      .split(/\r?\n/)
+      .map((l: string) => l.trim())
+      .filter(Boolean)
+      .map((l: string) => `<div style="margin-top: 2px;">${escapeHtml(l)}</div>`)
+      .join("");
+    return `
+      <div class="field-value"><strong>Yes</strong> ${expType}</div>
+      <div style="margin-top: 4px; font-size: 8.5pt; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 8px; line-height: 1.45;">
+        <span style="font-size: 7pt; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 2px;">Project Details:</span>
+        ${detailLines}
+      </div>
+    `;
+  }
+  if (q.hasRdaOrIcdpExperience === "No") {
+    return `<div class="field-value">No</div>`;
+  }
+  return `<div class="field-value">N/A</div>`;
+}
+
 const SUBMISSION_PDF_CSS = `
     @page {
       size: A4 portrait;
@@ -562,13 +589,13 @@ export function generateSubmissionBodyHtml(sub: FormattedSubmissionForHtml): str
             <div class="field-label">General Civil Construction Experience</div>
             <div class="field-value">${escapeHtml(q.generalExperience || "N/A")}</div>
           </div>
-          <div>
-            <div class="field-label">RDA / ICDP Experience</div>
-            <div class="field-value">${escapeHtml(q.hasRdaOrIcdpExperience === "Yes" ? `Yes (${q.rdaIcdpExperienceType || "RDA/ICDP"}${q.rdaIcdpProjectDetails ? ` - ${q.rdaIcdpProjectDetails}` : ""})` : (q.hasRdaOrIcdpExperience === "No" ? "No" : "N/A"))}</div>
-          </div>
+        </div>
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+          <div class="field-label">RDA / ICDP Experience</div>
+          ${formatRdaExperienceHtml(q)}
         </div>
         ${q.areasOfSpecialty && q.areasOfSpecialty.length > 0 ? `
-        <div style="margin-top: 6px;">
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
           <div class="field-label">Registered Technical Specialties:</div>
           <div style="margin-top: 2px;">
             ${q.areasOfSpecialty.map((sp: string) => {
@@ -851,19 +878,19 @@ export function generateSubmissionBodyHtml(sub: FormattedSubmissionForHtml): str
     <div class="section-card">
       <div class="section-head">3. Consultancy Profile &amp; Specialization Details</div>
       <div class="section-body">
-        <div class="grid-3">
+        <div class="grid-2">
           <div>
             <div class="field-label">General Consultancy Experience</div>
             <div class="field-value">${escapeHtml(q.generalExperience || "N/A")}</div>
           </div>
           <div>
-            <div class="field-label">RDA / ICDP Experience</div>
-            <div class="field-value">${escapeHtml(q.hasRdaOrIcdpExperience === "Yes" ? `Yes (${q.rdaIcdpExperienceType || "RDA/ICDP"}${q.rdaIcdpProjectDetails ? ` - ${q.rdaIcdpProjectDetails}` : ""})` : (q.hasRdaOrIcdpExperience === "No" ? "No" : "N/A"))}</div>
-          </div>
-          <div>
             <div class="field-label">Preferred Geographic Regions</div>
             <div class="field-value">${escapeHtml(Array.isArray(q.preferredProvinces) && q.preferredProvinces.length > 0 ? q.preferredProvinces.join(", ") : (Array.isArray(q.preferableDistricts) && q.preferableDistricts.length > 0 ? q.preferableDistricts.join(", ") : "All Island"))}</div>
           </div>
+        </div>
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0;">
+          <div class="field-label">RDA / ICDP Experience</div>
+          ${formatRdaExperienceHtml(q)}
         </div>
         ${Array.isArray(q.areasOfSpecialty) && q.areasOfSpecialty.length > 0 ? `
         <div style="margin-top: 6px;">
