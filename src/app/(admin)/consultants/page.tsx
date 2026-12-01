@@ -126,7 +126,7 @@ function ConsultantRegistryContent() {
   const fetchRecords = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/submissions?formFilter=consultant&limit=5000");
+      const res = await fetch("/api/submissions?formFilter=consultant&includeDrafts=true&limit=5000");
       if (!res.ok) throw new Error("Failed to load consultant records");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {

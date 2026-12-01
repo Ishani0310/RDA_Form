@@ -38,7 +38,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import { DynamicFormRenderer } from "@/components/dynamic-form/DynamicFormRenderer";
-import { generateSubmissionHtml } from "@/lib/submission-html";
+import { generateSubmissionHtml, generateAllSubmissionsPdfHtml } from "@/lib/submission-html";
 
 interface FormattedSubmission {
   id: string;
@@ -170,6 +170,7 @@ function SubmissionsContent() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteAlert, setDeleteAlert] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingAllPdf, setIsExportingAllPdf] = useState(false);
 
   // Edit submission modal state
   const [subToEdit, setSubToEdit] = useState<FormattedSubmission | null>(null);
@@ -666,6 +667,7 @@ function SubmissionsContent() {
         page: page.toString(),
         limit: "10",
         excludeForm: "supplier",
+        includeDrafts: "true",
       });
       if (search.trim()) params.append("search", search.trim());
       if (status !== "All Statuses") params.append("status", status);
@@ -776,6 +778,74 @@ function SubmissionsContent() {
     }
     // Revoke the blob URL after a delay to free memory once the tab has loaded
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+
+  const handleDownloadAllFormsPdf = async () => {
+    const printTab = window.open("", "_blank");
+    if (!printTab) {
+      alert("Please allow pop-ups in your browser to view and download all forms as PDF.");
+      return;
+    }
+
+    try {
+      setIsExportingAllPdf(true);
+      printTab.document.write(
+        "<!DOCTYPE html><html><body style='font-family:sans-serif;padding:40px;color:#0f172a;'><h2>Compiling All Draft &amp; Submitted Forms into Master PDF...</h2><p>Please wait while all records are fetched from the database.</p></body></html>"
+      );
+      printTab.document.close();
+
+      const params = new URLSearchParams({
+        page: "1",
+        limit: "5000",
+        excludeForm: "supplier",
+        includeDrafts: "true",
+      });
+      if (search.trim()) params.append("search", search.trim());
+      if (status !== "All Statuses") params.append("status", status);
+      if (province !== "All Provincial Offices") params.append("province", province);
+      if (category !== "All Categories") params.append("category", category);
+      if (attendance !== "All Attendance") params.append("attendance", attendance);
+      if (reviewFilter !== "all") params.append("viewStatus", reviewFilter);
+
+      let dataToExport = submissions;
+      const res = await fetch(`/api/submissions?${params.toString()}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          dataToExport = json.data;
+        }
+      }
+
+      if (!dataToExport || dataToExport.length === 0) {
+        printTab.close();
+        alert("No draft or submitted forms available to compile into PDF.");
+        return;
+      }
+
+      const activeFilterParts = [
+        status !== "All Statuses" ? `Status: ${status}` : "All Statuses (Draft & Submitted)",
+        category !== "All Categories" ? `Category: ${category}` : null,
+        province !== "All Provincial Offices" ? `Province: ${province}` : null,
+        attendance !== "All Attendance" ? `Attendance: ${attendance}` : null,
+        search.trim() ? `Search: "${search.trim()}"` : null,
+      ].filter(Boolean);
+
+      const html = generateAllSubmissionsPdfHtml(dataToExport, {
+        title: "RDA Submissions Master PDF Dossier (Drafts & Submitted)",
+        filterSummary: activeFilterParts.join(" • "),
+      });
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      printTab.location.replace(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      try {
+        printTab.close();
+      } catch {}
+      alert("Failed to compile all forms PDF. Please try again.");
+    } finally {
+      setIsExportingAllPdf(false);
+    }
   };
 
   const handleDownloadJson = (sub: FormattedSubmission) => {
@@ -1214,7 +1284,7 @@ function SubmissionsContent() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={fetchSubmissions}
@@ -1223,6 +1293,20 @@ function SubmissionsContent() {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-blue-900" : ""}`} />
             <span>Refresh</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadAllFormsPdf}
+            disabled={loading || isExportingAllPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#7B1113] hover:bg-[#991b1b] rounded-lg shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+            title="Download all draft and submitted forms together in one master PDF document"
+          >
+            {isExportingAllPdf ? (
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-white" />
+            ) : (
+              <Printer className="w-3.5 h-3.5 text-white" />
+            )}
+            <span>{isExportingAllPdf ? "Compiling All PDF..." : "Download All Forms (PDF)"}</span>
           </button>
           <button
             type="button"

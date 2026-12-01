@@ -87,7 +87,7 @@ function SupplierSubmissionsContent() {
   const fetchRecords = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/submissions?formId=RDA-SUPPLIER-Q&formFilter=RDA-SUPPLIER-Q&limit=5000");
+      const res = await fetch("/api/submissions?formId=RDA-SUPPLIER-Q&formFilter=RDA-SUPPLIER-Q&includeDrafts=true&limit=5000");
       if (!res.ok) throw new Error("Failed to load supplier records");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {

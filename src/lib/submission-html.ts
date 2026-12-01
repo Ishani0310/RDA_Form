@@ -30,123 +30,7 @@ export function escapeHtml(str: any): string {
     .replace(/'/g, "&#039;");
 }
 
-export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string {
-  const q = sub.questionnaireData || {};
-  const isContractor = q.participantCategory === "Contractor";
-  const isSupplier = q.participantCategory === "Supplier";
-  const isGovOfficer = q.participantCategory === "Government Officer";
-  const willAttend = q.willParticipate === "Yes";
-
-  const rawReg =
-    q.ictadRegistrationNumber ||
-    (sub.regNo &&
-    !sub.regNo.startsWith("DFT-") &&
-    !sub.regNo.startsWith("REG-") &&
-    sub.regNo !== "N/A" &&
-    sub.regNo !== "Not Registered"
-      ? sub.regNo
-      : null);
-
-  const realProv =
-    q.supplierDetails?.province ||
-    (q.province && q.province !== "Western Province" ? q.province : null) ||
-    (q.participantCategory === "Supplier" ? sub.provincialOffice : null);
-
-  const realDist =
-    q.supplierDetails?.district ||
-    (q.district && q.district !== "Unassigned District" ? q.district : null);
-
-  const provDistStr = [realProv, realDist].filter(Boolean).join(" • ");
-  const contactStr = [q.contactNumber, q.email].filter(Boolean).join(" • ");
-
-  // Financial statements rows if present
-  let financialRows = "";
-  if (q.financialStatements) {
-    for (const [yr, vals] of Object.entries<any>(q.financialStatements)) {
-      const ta = vals?.totalAssets !== null && vals?.totalAssets !== undefined ? Number(vals.totalAssets).toLocaleString() : "—";
-      const tl = vals?.totalLiabilities !== null && vals?.totalLiabilities !== undefined ? Number(vals.totalLiabilities).toLocaleString() : "—";
-      const te = vals?.totalEquity !== null && vals?.totalEquity !== undefined ? Number(vals.totalEquity).toLocaleString() : "—";
-      const ca = vals?.currentAssets !== null && vals?.currentAssets !== undefined ? Number(vals.currentAssets).toLocaleString() : "—";
-      const cl = vals?.currentLiabilities !== null && vals?.currentLiabilities !== undefined ? Number(vals.currentLiabilities).toLocaleString() : "—";
-      const wc = vals?.workingCapital !== null && vals?.workingCapital !== undefined ? Number(vals.workingCapital).toLocaleString() : "—";
-      const rev = vals?.totalRevenue !== null && vals?.totalRevenue !== undefined ? Number(vals.totalRevenue).toLocaleString() : "—";
-      const pbt = vals?.profitBeforeTax !== null && vals?.profitBeforeTax !== undefined ? Number(vals.profitBeforeTax).toLocaleString() : "—";
-      
-      financialRows += `
-        <tr>
-          <td style="font-weight: bold; background: #f8fafc;">${escapeHtml(yr)}</td>
-          <td>${ta}</td>
-          <td>${tl}</td>
-          <td style="font-weight: bold;">${te}</td>
-          <td>${ca}</td>
-          <td>${cl}</td>
-          <td style="font-weight: bold;">${wc}</td>
-          <td>${rev}</td>
-          <td>${pbt}</td>
-        </tr>
-      `;
-    }
-  }
-
-  // Similar works rows
-  let similarWorksRows = "";
-  if (Array.isArray(q.similarWorks)) {
-    q.similarWorks.forEach((cw: any, idx: number) => {
-      if (cw && cw.contractName) {
-        similarWorksRows += `
-          <tr>
-            <td style="font-weight: bold;">Contract ${idx + 1}</td>
-            <td>${escapeHtml(cw.contractName)}</td>
-            <td>${escapeHtml(cw.contractType || "N/A")}</td>
-            <td>${cw.contractAmount ? "LKR " + Number(cw.contractAmount).toLocaleString() : "—"}</td>
-            <td>${escapeHtml(cw.completionStatus || "N/A")}</td>
-          </tr>
-        `;
-      }
-    });
-  }
-
-  // Ongoing contracts rows
-  let ongoingWorksRows = "";
-  if (Array.isArray(q.ongoingContracts)) {
-    q.ongoingContracts.forEach((oc: any, idx: number) => {
-      if (oc && oc.contractName) {
-        ongoingWorksRows += `
-          <tr>
-            <td style="font-weight: bold;">Contract ${idx + 1}</td>
-            <td>
-              <strong>${escapeHtml(oc.contractName)}</strong>
-              ${oc.contractNo ? `<br/><small style="color: #64748b;">Contract No: ${escapeHtml(oc.contractNo)}</small>` : ""}
-              ${oc.employerName ? `<br/><small style="color: #64748b;">Employer: ${escapeHtml(oc.employerName)}</small>` : ""}
-            </td>
-            <td>${escapeHtml(oc.currency || "LKR")} ${oc.contractAmount ? Number(oc.contractAmount).toLocaleString() : "—"}</td>
-            <td>${escapeHtml(oc.completionDate || "N/A")}</td>
-          </tr>
-        `;
-      }
-    });
-  }
-
-  // Supplier capacities rows
-  let supplierCapacitiesRows = "";
-  if (q.supplierDetails?.supplyCapacities) {
-    for (const [mat, cap] of Object.entries<any>(q.supplierDetails.supplyCapacities)) {
-      supplierCapacitiesRows += `
-        <tr>
-          <td style="font-weight: bold;">${escapeHtml(mat)}</td>
-          <td style="font-weight: bold; color: #7B1113;">${cap?.quantity !== null && cap?.quantity !== undefined && cap?.quantity !== "" ? escapeHtml(cap.quantity) : "—"}</td>
-          <td>${escapeHtml(cap?.unit || "MT per year")}</td>
-        </tr>
-      `;
-    }
-  }
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>RDA_Submission_${escapeHtml(sub.ref.replace(/[\/\\:]/g, "_"))}</title>
-  <style>
+const SUBMISSION_PDF_CSS = `
     @page {
       size: A4 portrait;
       margin: 12mm 14mm 12mm 14mm;
@@ -168,6 +52,7 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
     .print-bar {
       position: sticky;
       top: 0;
+      z-index: 100;
       background: #0f172a;
       color: #ffffff;
       padding: 10px 16px;
@@ -246,6 +131,7 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
     }
     .ref-badge {
       font-size: 12pt;
@@ -263,6 +149,11 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
       background: #dbeafe;
       color: #1e40af;
       border: 1px solid #93c5fd;
+    }
+    .status-badge-draft {
+      background: #fef3c7;
+      color: #b45309;
+      border: 1px solid #f59e0b;
     }
     .section-card {
       border: 1px solid #cbd5e1;
@@ -352,6 +243,28 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
       padding: 10px;
       min-height: 85px;
     }
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kpi-box {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .kpi-val {
+      font-size: 14pt;
+      font-weight: 900;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+    .page-break {
+      page-break-after: always;
+      break-after: page;
+    }
     @media print {
       .no-print {
         display: none !important;
@@ -361,23 +274,128 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
       }
       .doc-container {
         padding: 0;
+        max-width: 100%;
       }
     }
-  </style>
-</head>
-<body>
-  <div class="no-print print-bar">
-    <div>
-      <strong style="font-size: 14px;">Official Filing: ${escapeHtml(sub.ref)}</strong>
-      <span style="font-size: 12px; opacity: 0.8; margin-left: 10px;">${escapeHtml(sub.contractor)}</span>
-    </div>
-    <div style="display: flex; gap: 8px;">
-      <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
-      <button class="close-btn" onclick="window.close()">Close</button>
-    </div>
-  </div>
+`;
 
-  <div class="doc-container">
+export function generateSubmissionBodyHtml(sub: FormattedSubmissionForHtml): string {
+  const q = sub.questionnaireData || {};
+  const isDraft = sub.status === "Draft";
+  const isContractor = q.participantCategory === "Contractor";
+  const isSupplier = q.participantCategory === "Supplier";
+  const isConsultant = q.participantCategory === "Consultant" || sub.category === "Consultant";
+  const isGovOfficer = q.participantCategory === "Government Officer";
+  const willAttend = q.willParticipate === "Yes";
+
+  const rawReg =
+    q.ictadRegistrationNumber ||
+    (sub.regNo &&
+    !sub.regNo.startsWith("DFT-") &&
+    !sub.regNo.startsWith("REG-") &&
+    sub.regNo !== "N/A" &&
+    sub.regNo !== "Not Registered"
+      ? sub.regNo
+      : null);
+
+  const realProv =
+    q.supplierDetails?.province ||
+    (q.province && q.province !== "Western Province" ? q.province : null) ||
+    (q.participantCategory === "Supplier" ? sub.provincialOffice : null);
+
+  const realDist =
+    q.supplierDetails?.district ||
+    (q.district && q.district !== "Unassigned District" ? q.district : null);
+
+  const provDistStr = [realProv, realDist].filter(Boolean).join(" • ");
+  const contactStr = [q.contactNumber, q.email].filter(Boolean).join(" • ");
+  const filingDateLabel = isDraft
+    ? (sub.updatedAt || sub.createdAt || "Draft (In Progress)")
+    : (sub.submittedAt || sub.createdAt || "Submitted");
+
+  // Financial statements rows if present
+  let financialRows = "";
+  if (q.financialStatements) {
+    for (const [yr, vals] of Object.entries<any>(q.financialStatements)) {
+      const ta = vals?.totalAssets !== null && vals?.totalAssets !== undefined ? Number(vals.totalAssets).toLocaleString() : "—";
+      const tl = vals?.totalLiabilities !== null && vals?.totalLiabilities !== undefined ? Number(vals.totalLiabilities).toLocaleString() : "—";
+      const te = vals?.totalEquity !== null && vals?.totalEquity !== undefined ? Number(vals.totalEquity).toLocaleString() : "—";
+      const ca = vals?.currentAssets !== null && vals?.currentAssets !== undefined ? Number(vals.currentAssets).toLocaleString() : "—";
+      const cl = vals?.currentLiabilities !== null && vals?.currentLiabilities !== undefined ? Number(vals.currentLiabilities).toLocaleString() : "—";
+      const wc = vals?.workingCapital !== null && vals?.workingCapital !== undefined ? Number(vals.workingCapital).toLocaleString() : "—";
+      const rev = vals?.totalRevenue !== null && vals?.totalRevenue !== undefined ? Number(vals.totalRevenue).toLocaleString() : "—";
+      const pbt = vals?.profitBeforeTax !== null && vals?.profitBeforeTax !== undefined ? Number(vals.profitBeforeTax).toLocaleString() : "—";
+      
+      financialRows += `
+        <tr>
+          <td style="font-weight: bold; background: #f8fafc;">${escapeHtml(yr)}</td>
+          <td>${ta}</td>
+          <td>${tl}</td>
+          <td style="font-weight: bold;">${te}</td>
+          <td>${ca}</td>
+          <td>${cl}</td>
+          <td style="font-weight: bold;">${wc}</td>
+          <td>${rev}</td>
+          <td>${pbt}</td>
+        </tr>
+      `;
+    }
+  }
+
+  // Similar works rows
+  let similarWorksRows = "";
+  if (Array.isArray(q.similarWorks)) {
+    q.similarWorks.forEach((cw: any, idx: number) => {
+      if (cw && cw.contractName) {
+        similarWorksRows += `
+          <tr>
+            <td style="font-weight: bold;">Contract ${idx + 1}</td>
+            <td>${escapeHtml(cw.contractName)}</td>
+            <td>${escapeHtml(cw.contractType || "N/A")}</td>
+            <td>${cw.contractAmount ? "LKR " + Number(cw.contractAmount).toLocaleString() : "—"}</td>
+            <td>${escapeHtml(cw.completionStatus || "N/A")}</td>
+          </tr>
+        `;
+      }
+    });
+  }
+
+  // Ongoing contracts rows
+  let ongoingWorksRows = "";
+  if (Array.isArray(q.ongoingContracts)) {
+    q.ongoingContracts.forEach((oc: any, idx: number) => {
+      if (oc && oc.contractName) {
+        ongoingWorksRows += `
+          <tr>
+            <td style="font-weight: bold;">Contract ${idx + 1}</td>
+            <td>
+              <strong>${escapeHtml(oc.contractName)}</strong>
+              ${oc.contractNo ? `<br/><small style="color: #64748b;">Contract No: ${escapeHtml(oc.contractNo)}</small>` : ""}
+              ${oc.employerName ? `<br/><small style="color: #64748b;">Employer: ${escapeHtml(oc.employerName)}</small>` : ""}
+            </td>
+            <td>${escapeHtml(oc.currency || "LKR")} ${oc.contractAmount ? Number(oc.contractAmount).toLocaleString() : "—"}</td>
+            <td>${escapeHtml(oc.completionDate || "N/A")}</td>
+          </tr>
+        `;
+      }
+    });
+  }
+
+  // Supplier capacities rows
+  let supplierCapacitiesRows = "";
+  if (q.supplierDetails?.supplyCapacities) {
+    for (const [mat, cap] of Object.entries<any>(q.supplierDetails.supplyCapacities)) {
+      supplierCapacitiesRows += `
+        <tr>
+          <td style="font-weight: bold;">${escapeHtml(mat)}</td>
+          <td style="font-weight: bold; color: #7B1113;">${cap?.quantity !== null && cap?.quantity !== undefined && cap?.quantity !== "" ? escapeHtml(cap.quantity) : "—"}</td>
+          <td>${escapeHtml(cap?.unit || "MT per year")}</td>
+        </tr>
+      `;
+    }
+  }
+
+  return `<div class="doc-container">
     <table class="header-table">
       <tr>
         <td style="vertical-align: top;">
@@ -395,16 +413,16 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
         <div class="ref-badge">${escapeHtml(sub.ref)}</div>
       </div>
       <div>
-        <div class="field-label">Filed At</div>
-        <div class="field-value">${escapeHtml(sub.submittedAt)}</div>
+        <div class="field-label">${isDraft ? "Last Saved (Draft)" : "Filed At"}</div>
+        <div class="field-value">${escapeHtml(filingDateLabel)}</div>
       </div>
       <div>
         <div class="field-label">Provincial Jurisdiction</div>
         <div class="field-value">${escapeHtml(realProv || "—")}</div>
       </div>
       <div>
-        <div class="field-label">Review Status</div>
-        <div class="status-badge">${escapeHtml(sub.status)}</div>
+        <div class="field-label">Filing / Review Status</div>
+        <div class="status-badge ${isDraft ? "status-badge-draft" : ""}">${escapeHtml(isDraft ? "DRAFT (IN PROGRESS)" : sub.status)}</div>
       </div>
     </div>
 
@@ -423,7 +441,7 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
           </div>
           <div>
             <div class="field-label">Stakeholder Category</div>
-            <div class="field-value" style="color: #7B1113; font-weight: bold;">${escapeHtml(q.participantCategory || "General")}</div>
+            <div class="field-value" style="color: #7B1113; font-weight: bold;">${escapeHtml(q.participantCategory || sub.category || "General")}</div>
           </div>
           <div>
             <div class="field-label">Workshop Attendance (07 Dec 2026)</div>
@@ -777,6 +795,37 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
     </div>
     ` : ""}
 
+    <!-- Consultant Details -->
+    ${isConsultant ? `
+    <div class="section-card">
+      <div class="section-head">3. Consultancy Profile &amp; Specialization Details</div>
+      <div class="section-body">
+        <div class="grid-3">
+          <div>
+            <div class="field-label">General Consultancy Experience</div>
+            <div class="field-value">${escapeHtml(q.generalExperience || "N/A")}</div>
+          </div>
+          <div>
+            <div class="field-label">RDA / ICDP Experience</div>
+            <div class="field-value">${escapeHtml(q.hasRdaOrIcdpExperience === "Yes" ? `Yes (${q.rdaIcdpExperienceType || "RDA/ICDP"}${q.rdaIcdpProjectDetails ? ` - ${q.rdaIcdpProjectDetails}` : ""})` : (q.hasRdaOrIcdpExperience === "No" ? "No" : "N/A"))}</div>
+          </div>
+          <div>
+            <div class="field-label">Preferred Geographic Regions</div>
+            <div class="field-value">${escapeHtml(Array.isArray(q.preferredProvinces) && q.preferredProvinces.length > 0 ? q.preferredProvinces.join(", ") : (Array.isArray(q.preferableDistricts) && q.preferableDistricts.length > 0 ? q.preferableDistricts.join(", ") : "All Island"))}</div>
+          </div>
+        </div>
+        ${Array.isArray(q.areasOfSpecialty) && q.areasOfSpecialty.length > 0 ? `
+        <div style="margin-top: 6px;">
+          <div class="field-label">Declared Consultancy Specializations:</div>
+          <div style="margin-top: 2px;">
+            ${q.areasOfSpecialty.map((sp: string) => `<span class="badge">${escapeHtml(sp)}</span>`).join("")}
+          </div>
+        </div>
+        ` : ""}
+      </div>
+    </div>
+    ` : ""}
+
     <!-- Matters for Discussion -->
     ${q.mattersForDiscussion ? `
     <div class="section-card">
@@ -795,9 +844,9 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
         <div class="sign-box">
           <div class="field-label">Entity Declaration &amp; Submission</div>
           <div style="font-size: 8pt; color: #475569; margin-top: 4px;">
-            Certified and submitted by authorized signatory:<br>
+            ${isDraft ? "Draft in progress — not yet finalized by signatory:" : "Certified and submitted by authorized signatory:"}<br>
             <strong>${escapeHtml(q.certifiedBy || q.participant1?.fullName || sub.contractor)}</strong><br>
-            Date of Statutory Filing: ${escapeHtml(q.certificationDate || sub.submittedAt)}
+            ${isDraft ? "Draft Last Updated" : "Date of Statutory Filing"}: ${escapeHtml(q.certificationDate || filingDateLabel)}
           </div>
         </div>
         <div class="sign-box">
@@ -805,7 +854,7 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
           <div style="font-size: 8pt; color: #475569; margin-top: 4px;">
             Reviewing Officer: <strong>${escapeHtml(sub.reviewedBy || "Awaiting Review")}</strong><br>
             Designation / Directorate: Road Development Authority<br>
-            Verification Status: <strong>${escapeHtml(sub.status.toUpperCase())}</strong>
+            Verification Status: <strong>${escapeHtml((sub.status || "Draft").toUpperCase())}</strong>
           </div>
         </div>
       </div>
@@ -814,8 +863,173 @@ export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string 
     <div style="margin-top: 14px; text-align: center; font-size: 7.5pt; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 6px;">
       Road Development Authority &bull; Inclusive Connectivity and Development Project (ICDP) &bull; Official Digital Record generated on ${new Date().toLocaleDateString("en-GB")} ${new Date().toLocaleTimeString()}
     </div>
+  </div>`;
+}
+
+export function generateSubmissionHtml(sub: FormattedSubmissionForHtml): string {
+  const bodyHtml = generateSubmissionBodyHtml(sub);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RDA_Submission_${escapeHtml(sub.ref.replace(/[\/\\:]/g, "_"))}</title>
+  <style>
+    ${SUBMISSION_PDF_CSS}
+  </style>
+</head>
+<body>
+  <div class="no-print print-bar">
+    <div>
+      <strong style="font-size: 14px;">Official Filing: ${escapeHtml(sub.ref)}</strong>
+      <span style="font-size: 12px; opacity: 0.8; margin-left: 10px;">${escapeHtml(sub.contractor)}</span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <button class="close-btn" onclick="window.close()">Close</button>
+    </div>
   </div>
+
+  ${bodyHtml}
 </body>
 </html>`;
 }
+
+export function generateAllSubmissionsPdfHtml(
+  submissions: FormattedSubmissionForHtml[],
+  options?: { title?: string; filterSummary?: string }
+): string {
+  const totalCount = submissions.length;
+  const draftCount = submissions.filter((s) => s.status === "Draft").length;
+  const submittedCount = totalCount - draftCount;
+  const attendingCount = submissions.filter(
+    (s) => s.questionnaireData?.willParticipate === "Yes"
+  ).length;
+
+  const docTitle = options?.title || "RDA Submissions Master PDF Dossier (Drafts & Submitted)";
+  const filterInfo = options?.filterSummary || "All Matching Draft & Submitted Forms";
+
+  const indexRowsHtml = submissions
+    .map((s, idx) => {
+      const q = s.questionnaireData || {};
+      const isDraft = s.status === "Draft";
+      const contact = q.contactNumber || q.participant1?.mobileNumber || "—";
+      const email = q.email || q.participant1?.email || "—";
+      const category = q.participantCategory || s.category || "General";
+      const willAttend = q.willParticipate || "—";
+      const dateVal = isDraft
+        ? s.updatedAt || s.createdAt || "Draft"
+        : s.submittedAt || s.createdAt || "Submitted";
+
+      return `
+        <tr style="background: ${idx % 2 === 0 ? "#ffffff" : "#f8fafc"};">
+          <td style="text-align: center; font-weight: bold;">${idx + 1}</td>
+          <td style="font-family: monospace; font-weight: bold;">${escapeHtml(s.ref)}</td>
+          <td style="font-weight: 700;">${escapeHtml(s.contractor)}</td>
+          <td>${escapeHtml(category)}</td>
+          <td style="font-family: monospace;">${escapeHtml([contact, email].filter((v) => v && v !== "—").join(" / ") || "—")}</td>
+          <td style="text-align: center; font-weight: bold;">${escapeHtml(willAttend)}</td>
+          <td style="text-align: center;">
+            <span class="status-badge ${isDraft ? "status-badge-draft" : ""}" style="font-size: 7pt; padding: 1.5px 6px;">
+              ${escapeHtml(isDraft ? "DRAFT" : "SUBMITTED")}
+            </span>
+          </td>
+          <td style="white-space: nowrap;">${escapeHtml(dateVal)}</td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  const allFormsHtml = submissions
+    .map((sub) => generateSubmissionBodyHtml(sub))
+    .join('\n<div class="page-break"></div>\n');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>${escapeHtml(docTitle)}</title>
+  <style>
+    ${SUBMISSION_PDF_CSS}
+  </style>
+</head>
+<body>
+  <div class="no-print print-bar">
+    <div>
+      <strong style="font-size: 14px;">ROAD DEVELOPMENT AUTHORITY &bull; ALL FORMS MASTER PDF</strong>
+      <span style="font-size: 12px; opacity: 0.85; margin-left: 12px;">
+        Total: ${totalCount} &bull; Submitted: ${submittedCount} &bull; Drafts (Started): ${draftCount}
+      </span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button class="print-btn" onclick="window.print()">🖨️ Print / Save All as PDF</button>
+      <button class="close-btn" onclick="window.close()">Close</button>
+    </div>
+  </div>
+
+  <!-- Master Cover & Index Sheet -->
+  <div class="doc-container">
+    <table class="header-table">
+      <tr>
+        <td style="vertical-align: top;">
+          <div class="gov-title">Road Development Authority (RDA) - Sri Lanka</div>
+          <div class="gov-sub">Ministry of Transport and Highways &bull; Inclusive Connectivity and Development Project (ICDP)</div>
+          <div class="doc-title">${escapeHtml(docTitle)}</div>
+          <div style="font-size: 8pt; color: #64748b; margin-top: 2px;">
+            Scope: ${escapeHtml(filterInfo)} &bull; Compiled on ${new Date().toLocaleString("en-GB")}
+          </div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="kpi-strip">
+      <div class="kpi-box">
+        <div class="field-label">Total Forms Included</div>
+        <div class="kpi-val">${totalCount}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="field-label">Submitted Forms</div>
+        <div class="kpi-val" style="color: #1e40af;">${submittedCount}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="field-label">Drafts (Started to Fill)</div>
+        <div class="kpi-val" style="color: #b45309;">${draftCount}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="field-label">Workshop Attending</div>
+        <div class="kpi-val" style="color: #047857;">${attendingCount}</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">Executive Index of Included Forms (${totalCount} Records)</div>
+      <div class="section-body" style="padding: 4px 6px;">
+        <table class="table-data" style="margin-top: 2px; font-size: 7.5pt;">
+          <thead>
+            <tr>
+              <th style="width: 24px; text-align: center;">#</th>
+              <th>Reference No</th>
+              <th>Organization / Applicant</th>
+              <th>Category</th>
+              <th>Contact / Email</th>
+              <th style="text-align: center;">Attend</th>
+              <th style="text-align: center;">Status</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${indexRowsHtml}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-break"></div>
+
+  <!-- Every Full Form (Drafts + Submitted) -->
+  ${allFormsHtml}
+</body>
+</html>`;
+}
+
 

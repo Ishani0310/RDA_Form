@@ -117,6 +117,7 @@ export default function ContractorsPage() {
 
   // Export States
   const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [isExportingAllFormsPdf, setIsExportingAllFormsPdf] = useState(false);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
 
   const handleConfirmDelete = async () => {
@@ -215,7 +216,44 @@ export default function ContractorsPage() {
     return "bg-slate-100 text-slate-800 border-slate-300 font-semibold";
   };
 
-  const handleDownloadProfile = (c: ContractorItem) => {
+  const CONTRACTOR_PROFILE_CSS = `
+    @page { size: A4 portrait; margin: 12mm 15mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; background: #fff; font-size: 9pt; line-height: 1.45; }
+    .print-bar { background: #0b1f3a; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+    .print-btn { background: #d97706; color: white; border: none; padding: 7px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+    .close-btn { background: rgba(255,255,255,0.2); color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { padding: 0; }
+      .doc-container { padding: 0; max-width: 100%; }
+    }
+    .doc-container { padding: 15px 20px; max-width: 800px; margin: 0 auto; }
+    .header-table { width: 100%; border-bottom: 2px solid #0b1f3a; padding-bottom: 8px; margin-bottom: 12px; }
+    .gov-title { font-size: 13pt; font-weight: 800; color: #0b1f3a; text-transform: uppercase; }
+    .gov-sub { font-size: 8pt; color: #64748b; margin-top: 2px; }
+    .doc-title { font-size: 11pt; font-weight: 700; color: #7B1113; margin-top: 4px; }
+    .meta-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .field-label { font-size: 7.5pt; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 2px; }
+    .field-value { font-size: 9pt; font-weight: 600; color: #0f172a; }
+    .section-card { border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 12px; overflow: hidden; page-break-inside: avoid; }
+    .section-head { background: #0b1f3a; color: white; padding: 5px 10px; font-size: 8.5pt; font-weight: 700; text-transform: uppercase; }
+    .section-body { padding: 10px 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 8pt; font-weight: 700; }
+    .badge-yes { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-no { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+    .badge-draft { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+    .badge-sub { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .tag { display: inline-block; padding: 2px 6px; background: #e0f2fe; color: #0369a1; border-radius: 4px; font-size: 8pt; font-weight: 600; margin: 2px; }
+    table.data-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8.5pt; }
+    table.data-table th, table.data-table td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
+    table.data-table th { background: #f1f5f9; font-weight: 700; color: #334155; }
+    .footer-stamp { border-top: 1px dashed #cbd5e1; margin-top: 15px; padding-top: 8px; font-size: 7.5pt; color: #64748b; display: flex; justify-content: space-between; }
+    .page-break { page-break-after: always; break-after: page; }
+  `;
+
+  const buildContractorProfileContainerHtml = (c: ContractorItem): string => {
     const escapeHtml = (str: string | number | null | undefined): string => {
       if (str === null || str === undefined) return "";
       return String(str)
@@ -293,56 +331,7 @@ export default function ContractorsPage() {
     const primaryEmail = q.email || c.contactOfficer?.email;
     const hasEmail = Boolean(primaryEmail && primaryEmail !== "contact@contractor.lk" && primaryEmail !== "contact@rda.gov.lk" && primaryEmail !== "N/A" && primaryEmail !== "Not Provided");
 
-    const html = `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>RDA Official Record - ${escapeHtml(q.organizationName || c.businessName)}</title>
-  <style>
-    @page { size: A4 portrait; margin: 12mm 15mm; }
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; background: #fff; font-size: 9pt; line-height: 1.45; }
-    .print-bar { background: #0b1f3a; color: white; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
-    .print-btn { background: #d97706; color: white; border: none; padding: 7px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-    .close-btn { background: rgba(255,255,255,0.2); color: white; border: none; padding: 7px 14px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; }
-    @media print {
-      .no-print { display: none !important; }
-      body { padding: 0; }
-    }
-    .doc-container { padding: 15px 20px; max-width: 800px; margin: 0 auto; }
-    .header-table { width: 100%; border-bottom: 2px solid #0b1f3a; padding-bottom: 8px; margin-bottom: 12px; }
-    .gov-title { font-size: 13pt; font-weight: 800; color: #0b1f3a; text-transform: uppercase; }
-    .gov-sub { font-size: 8pt; color: #64748b; margin-top: 2px; }
-    .doc-title { font-size: 11pt; font-weight: 700; color: #7B1113; margin-top: 4px; }
-    .meta-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-    .field-label { font-size: 7.5pt; font-weight: 700; color: #64748b; text-transform: uppercase; margin-bottom: 2px; }
-    .field-value { font-size: 9pt; font-weight: 600; color: #0f172a; }
-    .section-card { border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 12px; overflow: hidden; }
-    .section-head { background: #0b1f3a; color: white; padding: 5px 10px; font-size: 8.5pt; font-weight: 700; text-transform: uppercase; }
-    .section-body { padding: 10px 12px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 8pt; font-weight: 700; }
-    .badge-yes { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-    .badge-no { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
-    .tag { display: inline-block; padding: 2px 6px; background: #e0f2fe; color: #0369a1; border-radius: 4px; font-size: 8pt; font-weight: 600; margin: 2px; }
-    table.data-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 8.5pt; }
-    table.data-table th, table.data-table td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; }
-    table.data-table th { background: #f1f5f9; font-weight: 700; color: #334155; }
-    .footer-stamp { border-top: 1px dashed #cbd5e1; margin-top: 15px; padding-top: 8px; font-size: 7.5pt; color: #64748b; display: flex; justify-content: space-between; }
-  </style>
-</head>
-<body>
-  <div class="no-print print-bar">
-    <div>
-      <strong style="font-size: 13px;">Official Record: ${escapeHtml(q.organizationName || c.businessName)}</strong>
-    </div>
-    <div style="display: flex; gap: 8px;">
-      <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
-      <button class="close-btn" onclick="window.close()">Close</button>
-    </div>
-  </div>
-
-  <div class="doc-container">
+    return `<div class="doc-container">
     <table class="header-table">
       <tr>
         <td style="vertical-align: top;">
@@ -719,13 +708,218 @@ export default function ContractorsPage() {
       <span>Database Node: Sri Lanka National Central Registry &bull; RDA ICDP</span>
       <span>Printed / Exported: ${new Date().toLocaleString("en-GB")}</span>
     </div>
+  </div>`;
+  };
+
+  const handleDownloadProfile = (c: ContractorItem) => {
+    const q = c.questionnaireData || {};
+    const orgTitle = (q.organizationName || c.businessName || "Record")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+    const containerHtml = buildContractorProfileContainerHtml(c);
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>RDA Official Record - ${orgTitle}</title>
+  <style>${CONTRACTOR_PROFILE_CSS}</style>
+</head>
+<body>
+  <div class="no-print print-bar">
+    <div>
+      <strong style="font-size: 13px;">Official Record: ${orgTitle}</strong>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <button class="close-btn" onclick="window.close()">Close</button>
+    </div>
   </div>
+  ${containerHtml}
 </body>
 </html>`;
 
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     window.open(url, "_blank");
+  };
+
+  const handleExportAllFormsPdf = async () => {
+    const printTab = window.open("", "_blank");
+    if (!printTab) {
+      alert("Please allow pop-ups in your browser to view and download all forms as PDF.");
+      return;
+    }
+
+    try {
+      setIsExportingAllFormsPdf(true);
+      printTab.document.write(
+        "<!DOCTYPE html><html><body style='font-family:sans-serif;padding:40px;color:#0f172a;'><h2>Compiling All Draft &amp; Submitted Contractor Forms into Master PDF...</h2><p>Please wait while all registry forms are retrieved.</p></body></html>"
+      );
+      printTab.document.close();
+
+      const list = await fetchAllMatchingContractors();
+      if (!list || list.length === 0) {
+        printTab.close();
+        alert("No contractor records available to compile into PDF.");
+        return;
+      }
+
+      const escapeHtml = (str: string | number | null | undefined): string => {
+        if (str === null || str === undefined) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      };
+
+      const draftCount = list.filter(
+        (c) =>
+          c.submissionStatus === "Draft" ||
+          c.status === "Draft" ||
+          c.registrationNumber?.startsWith("DFT-")
+      ).length;
+      const submittedCount = list.length - draftCount;
+      const attendingCount = list.filter(
+        (c) => c.willParticipate === "Yes" || (c.willParticipate !== "No" && c.primarySpeciality !== "Non-Attendee")
+      ).length;
+
+      const indexRows = list
+        .map((c, idx) => {
+          const isDraft =
+            c.submissionStatus === "Draft" ||
+            c.status === "Draft" ||
+            c.registrationNumber?.startsWith("DFT-");
+          const isParticipating =
+            c.willParticipate === "Yes" ||
+            (c.willParticipate !== "No" && c.primarySpeciality !== "Non-Attendee");
+          const phone =
+            c.contactOfficer?.phone && c.contactOfficer.phone !== "+94 11 000 0000" && c.contactOfficer.phone !== "N/A"
+              ? c.contactOfficer.phone
+              : "—";
+          const email =
+            c.contactOfficer?.email &&
+            c.contactOfficer.email !== "contact@contractor.lk" &&
+            c.contactOfficer.email !== "contact@rda.gov.lk" &&
+            c.contactOfficer.email !== "N/A"
+              ? c.contactOfficer.email
+              : "—";
+
+          return `
+            <tr style="background: ${idx % 2 === 0 ? "#ffffff" : "#f8fafc"};">
+              <td style="text-align:center;font-weight:bold;">${idx + 1}</td>
+              <td style="font-weight:700;">${escapeHtml(c.businessName)}</td>
+              <td style="font-family:monospace;">${escapeHtml(phone)}</td>
+              <td style="font-family:monospace;">${escapeHtml(email)}</td>
+              <td style="text-align:center;">${isParticipating ? '<span class="badge badge-yes">Yes</span>' : '<span class="badge badge-no">No</span>'}</td>
+              <td style="text-align:center;">${isDraft ? '<span class="badge badge-draft">DRAFT</span>' : '<span class="badge badge-sub">SUBMITTED</span>'}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      const allFormsHtml = list
+        .map((c) => buildContractorProfileContainerHtml(c))
+        .join('\n<div class="page-break"></div>\n');
+
+      const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>RDA Contractor Registry - All Forms Master PDF (Drafts & Submitted)</title>
+  <style>${CONTRACTOR_PROFILE_CSS}</style>
+</head>
+<body>
+  <div class="no-print print-bar">
+    <div>
+      <strong style="font-size: 13px;">ROAD DEVELOPMENT AUTHORITY &bull; ALL CONTRACTOR FORMS MASTER PDF</strong>
+      <span style="opacity:0.85; font-size:11px; margin-left:12px;">Total: ${list.length} &bull; Submitted: ${submittedCount} &bull; Drafts (Started): ${draftCount}</span>
+    </div>
+    <div style="display: flex; gap: 8px;">
+      <button class="print-btn" onclick="window.print()">🖨️ Print / Save All as PDF</button>
+      <button class="close-btn" onclick="window.close()">Close</button>
+    </div>
+  </div>
+
+  <div class="doc-container">
+    <table class="header-table">
+      <tr>
+        <td style="vertical-align: top;">
+          <div class="gov-title">Road Development Authority (RDA) - Sri Lanka</div>
+          <div class="gov-sub">Ministry of Transport &amp; Highways &bull; Inclusive Connectivity and Development Project (ICDP)</div>
+          <div class="doc-title">Master Compendium of Contractor Forms (Drafts &amp; Submitted)</div>
+        </td>
+      </tr>
+    </table>
+
+    <div class="meta-box">
+      <div>
+        <div class="field-label">Total Forms Included</div>
+        <div class="field-value" style="font-size:12pt;">${list.length}</div>
+      </div>
+      <div>
+        <div class="field-label">Submitted Forms</div>
+        <div class="field-value" style="font-size:12pt;color:#1d4ed8;">${submittedCount}</div>
+      </div>
+      <div>
+        <div class="field-label">Drafts (Started)</div>
+        <div class="field-value" style="font-size:12pt;color:#b45309;">${draftCount}</div>
+      </div>
+      <div>
+        <div class="field-label">Participating</div>
+        <div class="field-value" style="font-size:12pt;color:#047857;">${attendingCount}</div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-head">Executive Index of All Forms (${list.length} Records)</div>
+      <div class="section-body" style="padding: 6px;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:30px;text-align:center;">#</th>
+              <th>Organization / Company Name</th>
+              <th>Phone</th>
+              <th>Email</th>
+              <th style="text-align:center;">Attend</th>
+              <th style="text-align:center;">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${indexRows}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer-stamp">
+      <span>Database Node: Sri Lanka National Central Registry &bull; RDA ICDP</span>
+      <span>Compiled: ${new Date().toLocaleString("en-GB")}</span>
+    </div>
+  </div>
+
+  <div class="page-break"></div>
+
+  ${allFormsHtml}
+</body>
+</html>`;
+
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      printTab.location.replace(url);
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      try {
+        printTab.close();
+      } catch {}
+      alert("Failed to compile all contractor forms PDF. Please try again.");
+    } finally {
+      setIsExportingAllFormsPdf(false);
+    }
   };
 
   const fetchAllMatchingContractors = async (): Promise<ContractorItem[]> => {
@@ -1093,6 +1287,17 @@ export default function ContractorsPage() {
           >
             <Download className={`w-3.5 h-3.5 ${isExportingPdf ? "animate-bounce" : ""}`} />
             <span>{isExportingPdf ? "Generating PDF..." : "Download Registry PDF"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportAllFormsPdf}
+            disabled={isExportingAllFormsPdf}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#7B1113] hover:bg-[#991b1b] rounded-lg shadow-sm transition-all disabled:opacity-50"
+            title="Download all draft and submitted full forms together in one master PDF"
+          >
+            <Printer className={`w-3.5 h-3.5 ${isExportingAllFormsPdf ? "animate-bounce" : ""}`} />
+            <span>{isExportingAllFormsPdf ? "Compiling All PDF..." : "Download All Forms (PDF)"}</span>
           </button>
         </div>
       </div>

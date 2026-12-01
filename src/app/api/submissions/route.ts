@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
     const startDateParam = (searchParams.get("startDate") || "").trim();
     const endDateParam = (searchParams.get("endDate") || "").trim();
     const cidaGrade = (searchParams.get("cidaGrade") || "").trim();
+    const includeDrafts = searchParams.get("includeDrafts") === "true";
 
     const pageParam = parseInt(searchParams.get("page") || "1", 10);
     const limitParam = parseInt(searchParams.get("limit") || "10", 10);
@@ -214,7 +215,10 @@ export async function GET(request: NextRequest) {
         }
       } else {
         // By default, exclude unsubmitted internal draft references from general listings
-        query.submissionReference = { $not: /^DFT-/ };
+        // unless includeDrafts=true is explicitly requested for master exports & registries
+        if (!includeDrafts && !query.submissionReference) {
+          query.submissionReference = { $not: /^DFT-/ };
+        }
       }
       // CIDA Grade filter
       if (cidaGrade && cidaGrade !== "All Grades" && !cidaGrade.startsWith("All Grades")) {
