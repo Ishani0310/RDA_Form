@@ -323,20 +323,28 @@ export function LocationMapPicker({
 
       {/* Search Bar for Company Location */}
       <div className="relative">
-        <form onSubmit={handleSearchLocation} className="flex gap-1.5">
+        <div className="flex gap-1.5">
           <div className="relative flex-1">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleSearchLocation();
+                }
+              }}
               disabled={disabled}
               placeholder="Search company city, town or area (e.g. Kelaniya, Kurunegala, Ratnapura)..."
               className="w-full pl-8 pr-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-800 shadow-xs"
             />
           </div>
           <button
-            type="submit"
+            type="button"
+            onClick={() => handleSearchLocation()}
             disabled={disabled || searching || !searchQuery.trim()}
             className="px-3.5 py-2 text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 active:bg-slate-900 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-xs transition-all shrink-0 flex items-center gap-1.5"
           >
@@ -349,7 +357,7 @@ export function LocationMapPicker({
               <span>Find on Map</span>
             )}
           </button>
-        </form>
+        </div>
 
         {/* Search Results Dropdown */}
         {showResultsDropdown && searchResults.length > 0 && (
