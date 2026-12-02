@@ -43,7 +43,37 @@ export interface WorkshopParticipantRow {
   willParticipate: string;
   submittedDate: string;
   status: string;
+  matters: string[];
+  mattersText: string;
   raw: SubmissionReportRecord;
+}
+
+export function extractMattersList(q: any): string[] {
+  if (!q) return [];
+  const rawList: unknown[] = Array.isArray(q.mattersForDiscussionList)
+    ? q.mattersForDiscussionList
+    : Array.isArray(q.supplierDetails?.mattersForDiscussionList)
+    ? q.supplierDetails.mattersForDiscussionList
+    : [];
+
+  const cleanedList = rawList
+    .map((m) => String(m || "").trim())
+    .filter((m) => m.length > 0 && m !== "—");
+
+  if (cleanedList.length > 0) {
+    return Array.from(new Set(cleanedList));
+  }
+
+  const rawText = String(q.mattersForDiscussion || q.supplierDetails?.mattersForDiscussion || "").trim();
+  if (!rawText || rawText === "—") return [];
+
+  // Split multi-line / numbered paragraphs cleanly if combined as "1. ...\n\n2. ..."
+  const parts = rawText
+    .split(/\n{2,}|(?=\n?\d+\.\s+)/)
+    .map((part) => part.replace(/^\s*\d+\.\s*/, "").trim())
+    .filter((part) => part.length > 0);
+
+  return parts.length > 0 ? Array.from(new Set(parts)) : [rawText];
 }
 
 export function formatReportDate(val: any): string {
@@ -173,6 +203,8 @@ export function extractWorkshopRowData(s: SubmissionReportRecord): WorkshopParti
   const grade = cleanVal(q.cidaGrade) || cleanVal(s.grade, ["Pending"]) || "—";
   const district = cleanVal(q.district, ["Unassigned District"]) || cleanVal(q.operatingDistrict) || "—";
   const province = cleanVal(s.provincialOffice) || cleanVal(q.province) || "—";
+  const matters = extractMattersList(q);
+  const mattersText = matters.map((m, i) => (matters.length > 1 ? `${i + 1}. ${m}` : m)).join("\n");
 
   return {
     id: s.id,
@@ -195,6 +227,8 @@ export function extractWorkshopRowData(s: SubmissionReportRecord): WorkshopParti
     willParticipate: q.willParticipate === "Yes" ? "Yes" : q.willParticipate === "No" ? "No" : "Unspecified",
     submittedDate: formatReportDate(s.submittedAt || s.createdAt),
     status: s.status || "Submitted",
+    matters,
+    mattersText,
     raw: s,
   };
 }
@@ -250,6 +284,54 @@ export function exportWorkshopCsv(rows: WorkshopParticipantRow[], filenamePrefix
       r.willParticipate === "Yes" ? "Participating (Yes)" : r.willParticipate === "No" ? "Not Participating (No)" : "Unspecified",
       r.submittedDate,
       r.status,
+    ]
+      .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+      .join(",")
+  );
+
+  const csvContent = "\uFEFF" + [headers.join(","), ...csvRows].join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${filenamePrefix}_${new Date().toISOString().split("T")[0]}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function exportMattersCsv(rows: WorkshopParticipantRow[], filenamePrefix: string): void {
+  if (rows.length === 0) {
+    alert("No matters records available to export.");
+    return;
+  }
+
+  const headers = [
+    "#",
+    "Reference Number",
+    "Organization Name",
+    "Category",
+    "Organization Phone Number",
+    "Organization Email",
+    "Matters for Discussion",
+    "Total Matters Count",
+    "Workshop Attendance",
+    "Submission Date",
+  ];
+
+  const csvRows = rows.map((r, idx) =>
+    [
+      idx + 1,
+      r.ref,
+      r.orgName,
+      r.category,
+      r.orgPhone,
+      r.orgEmail,
+      r.mattersText || "—",
+      r.matters.length,
+      r.willParticipate === "Yes" ? "Participating (Yes)" : r.willParticipate === "No" ? "Not Participating (No)" : "Unspecified",
+      r.submittedDate,
     ]
       .map((val) => `"${String(val).replace(/"/g, '""')}"`)
       .join(",")

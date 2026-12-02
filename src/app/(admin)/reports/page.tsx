@@ -22,11 +22,14 @@ import {
   XCircle,
   Clock,
   ArrowRight,
+  MessageSquareText,
 } from "lucide-react";
 import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
+import MattersAnalysisCard from "@/components/admin/MattersAnalysisCard";
 import {
   normalizeStakeholderCategory,
   extractWorkshopRowData,
+  extractMattersList,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
 
@@ -103,6 +106,41 @@ export default function ReportsHubPage() {
   const participatingSubmissions = useMemo(() => {
     return cleanSubmissions.filter((s) => s.questionnaireData?.willParticipate === "Yes");
   }, [cleanSubmissions]);
+
+  // All valid submitted records across Form 1, Form 2, Form 3 for Matters analysis
+  const allValidForMatters = useMemo(() => {
+    return submissions.filter((s) => {
+      if (s.ref?.startsWith("DFT-") || s.status === "Draft") return false;
+      const q = s.questionnaireData || {};
+      const orgName = (s.contractor || q.organizationName || "").toLowerCase();
+      if (orgName.includes("testing") || orgName.includes("dummy")) return false;
+      return true;
+    });
+  }, [submissions]);
+
+  const mattersMetrics = useMemo(() => {
+    let orgsWithMatters = 0;
+    let totalPoints = 0;
+    let contractors = 0;
+    let suppliers = 0;
+    let officers = 0;
+    let consultants = 0;
+
+    allValidForMatters.forEach((s) => {
+      const mList = extractMattersList(s.questionnaireData || {});
+      if (mList.length > 0) {
+        orgsWithMatters++;
+        totalPoints += mList.length;
+        const cat = normalizeStakeholderCategory(s);
+        if (cat === "Contractor") contractors++;
+        else if (cat === "Supplier") suppliers++;
+        else if (cat === "Government Officer") officers++;
+        else if (cat === "Consultant") consultants++;
+      }
+    });
+
+    return { orgsWithMatters, totalPoints, contractors, suppliers, officers, consultants };
+  }, [allValidForMatters]);
 
   // Metrics computation
   const metrics = useMemo(() => {
@@ -252,8 +290,8 @@ export default function ReportsHubPage() {
           </div>
         </div>
 
-        {/* Unified RDA Brand Colors: Participating and Not Participating Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {/* Unified RDA Brand Colors: Participating, Not Participating, and Matters Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* 1. PARTICIPATING CARD */}
           <div className="bg-white p-7 rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
             <div>
@@ -395,6 +433,56 @@ export default function ReportsHubPage() {
               </div>
             </div>
           </div>
+
+          {/* 3. MATTERS FOR DISCUSSION CARD */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-amber-200 hover:border-amber-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
+                  <MessageSquareText className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-semibold text-amber-800 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                  {mattersMetrics.totalPoints} Topics Raised
+                </span>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-amber-600 transition-colors">
+                Matters
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Separate analysis of agenda topics and matters raised by organizations for workshop discussion.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {mattersMetrics.orgsWithMatters}
+                </span>
+                <span className="text-xs text-amber-600 font-bold uppercase tracking-wider">
+                  Organizations with Matters
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              <Link
+                href="/reports/matters"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View Matters Analysis</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
+                <span>Contractors ({mattersMetrics.contractors})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Suppliers ({mattersMetrics.suppliers})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Officers ({mattersMetrics.officers})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Consultants ({mattersMetrics.consultants})</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Visual Progress Split Bars (Unified RDA Theme) */}
@@ -495,6 +583,9 @@ export default function ReportsHubPage() {
 
         {/* Full Workshop Participating Stakeholders Table */}
         <ParticipatingWorkshopTable records={participatingSubmissions} loading={loading} />
+
+        {/* Separate Matters Analysis Card with Table */}
+        <MattersAnalysisCard records={allValidForMatters} loading={loading} id="matters-section" />
       </div>
     </div>
   );
