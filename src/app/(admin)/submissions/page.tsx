@@ -659,10 +659,13 @@ function SubmissionsContent() {
     }
   };
 
-  const fetchSubmissions = useCallback(async () => {
+  const fetchSubmissions = useCallback(async (silent?: boolean | unknown) => {
+    const isSilent = silent === true;
     try {
-      setLoading(true);
-      setError(null);
+      if (!isSilent) {
+        setLoading(true);
+        setError(null);
+      }
       const params = new URLSearchParams({
         page: page.toString(),
         limit: "10",
@@ -723,37 +726,34 @@ function SubmissionsContent() {
         throw new Error(data.message || "Failed to load submissions");
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load submissions");
+      if (!isSilent) {
+        setError(err instanceof Error ? err.message : "Failed to load submissions");
+      }
     } finally {
-      setLoading(false);
+      if (!isSilent) {
+        setLoading(false);
+      }
     }
   }, [page, search, status, province, category, attendance, reviewFilter, initialRef, hasAutoOpenedRef]);
 
   useEffect(() => {
     fetchSubmissions();
 
-    // 15s auto-polling to ensure newly submitted submissions appear automatically
+    // Auto-refresh every 5 minutes (300,000 ms) silently so reading data is not interrupted
     const pollInterval = setInterval(() => {
-      fetchSubmissions();
-    }, 15000);
-
-    // Refresh immediately when officer switches back to this tab
-    const handleFocus = () => {
-      fetchSubmissions();
-    };
-    window.addEventListener("focus", handleFocus);
+      fetchSubmissions(true);
+    }, 300000);
 
     // Refresh immediately when embedded form signals an update
     const handleMessage = (e: MessageEvent) => {
       if (e.data?.type === "RDA_SUBMISSION_UPDATED") {
-        fetchSubmissions();
+        fetchSubmissions(true);
       }
     };
     window.addEventListener("message", handleMessage);
 
     return () => {
       clearInterval(pollInterval);
-      window.removeEventListener("focus", handleFocus);
       window.removeEventListener("message", handleMessage);
     };
   }, [fetchSubmissions]);

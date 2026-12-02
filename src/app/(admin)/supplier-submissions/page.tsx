@@ -102,12 +102,9 @@ function SupplierSubmissionsContent() {
 
   useEffect(() => {
     fetchRecords();
-    const interval = setInterval(() => fetchRecords(true), 15000);
-    const onFocus = () => fetchRecords(true);
-    window.addEventListener("focus", onFocus);
+    const interval = setInterval(() => fetchRecords(true), 300000); // Auto-refresh every 5 minutes
     return () => {
       clearInterval(interval);
-      window.removeEventListener("focus", onFocus);
     };
   }, [fetchRecords]);
 

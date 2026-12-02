@@ -117,7 +117,7 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
       .catch(() => {});
 
     fetchNotifications();
-    const timer = setInterval(fetchNotifications, 20000); // Poll every 20s
+    const timer = setInterval(fetchNotifications, 300000); // Poll every 5 minutes
     return () => clearInterval(timer);
   }, [fetchNotifications]);
 
