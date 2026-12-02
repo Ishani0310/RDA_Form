@@ -45,7 +45,99 @@ export interface WorkshopParticipantRow {
   status: string;
   matters: string[];
   mattersText: string;
+  overallCidaGrade: string;
+  specialtiesWithGrades: SpecialtyGradeItem[];
   raw: SubmissionReportRecord;
+}
+
+export interface SpecialtyGradeItem {
+  specialty: string;
+  grade: string;
+}
+
+export function extractSpecialtiesWithGrades(q: any, fallbackGrade?: string): {
+  overallCidaGrade: string;
+  items: SpecialtyGradeItem[];
+} {
+  const data = q || {};
+  const rawCida = String(data.cidaGrade || fallbackGrade || "").trim();
+  const overallCidaGrade =
+    rawCida === "Other" && data.cidaGradeOther
+      ? `Other (${String(data.cidaGradeOther).trim()})`
+      : rawCida && rawCida !== "Pending" && rawCida !== "N/A"
+      ? rawCida
+      : "—";
+
+  const items: SpecialtyGradeItem[] = [];
+  const seen = new Set<string>();
+  const gradeMap: Record<string, string> =
+    typeof data.specialtyGrades === "object" && data.specialtyGrades !== null
+      ? data.specialtyGrades
+      : {};
+  const gradeOtherMap: Record<string, string> =
+    typeof data.specialtyGradesOther === "object" && data.specialtyGradesOther !== null
+      ? data.specialtyGradesOther
+      : {};
+
+  const resolveGrade = (key: string, altKey?: string): string => {
+    const rawG = String(gradeMap[key] || (altKey ? gradeMap[altKey] : "") || "").trim();
+    if (!rawG) return overallCidaGrade !== "—" ? overallCidaGrade : "—";
+    if (rawG === "Other") {
+      const otherVal = String(gradeOtherMap[key] || (altKey ? gradeOtherMap[altKey] : "") || "").trim();
+      return otherVal ? `Other (${otherVal})` : "Other";
+    }
+    return rawG;
+  };
+
+  if (Array.isArray(data.areasOfSpecialty)) {
+    for (const rawSp of data.areasOfSpecialty) {
+      const sp = String(rawSp || "").trim();
+      if (!sp) continue;
+      if (sp === "Other" && data.specialtyOther) {
+        const others = String(data.specialtyOther)
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean);
+        if (others.length > 0) {
+          for (const oth of others) {
+            const label = `Other: ${oth}`;
+            if (!seen.has(label.toLowerCase())) {
+              seen.add(label.toLowerCase());
+              items.push({
+                specialty: label,
+                grade: resolveGrade(oth, `Other_${oth}`),
+              });
+            }
+          }
+          continue;
+        }
+      }
+      if (!seen.has(sp.toLowerCase())) {
+        seen.add(sp.toLowerCase());
+        items.push({
+          specialty: sp,
+          grade: resolveGrade(sp),
+        });
+      }
+    }
+  }
+
+  for (const [k, v] of Object.entries(gradeMap)) {
+    const cleanKey = k.replace(/^Other_/, "").trim();
+    const rawVal = String(v || "").trim();
+    if (!cleanKey || !rawVal) continue;
+    const isAlready =
+      seen.has(cleanKey.toLowerCase()) || seen.has(`other: ${cleanKey.toLowerCase()}`);
+    if (!isAlready) {
+      seen.add(cleanKey.toLowerCase());
+      items.push({
+        specialty: k.startsWith("Other_") ? `Other: ${cleanKey}` : cleanKey,
+        grade: resolveGrade(k, cleanKey),
+      });
+    }
+  }
+
+  return { overallCidaGrade, items };
 }
 
 export function extractMattersList(q: any): string[] {
@@ -205,6 +297,7 @@ export function extractWorkshopRowData(s: SubmissionReportRecord): WorkshopParti
   const province = cleanVal(s.provincialOffice) || cleanVal(q.province) || "—";
   const matters = extractMattersList(q);
   const mattersText = matters.map((m, i) => (matters.length > 1 ? `${i + 1}. ${m}` : m)).join("\n");
+  const { overallCidaGrade, items: specialtiesWithGrades } = extractSpecialtiesWithGrades(q, s.grade);
 
   return {
     id: s.id,
@@ -229,6 +322,8 @@ export function extractWorkshopRowData(s: SubmissionReportRecord): WorkshopParti
     status: s.status || "Submitted",
     matters,
     mattersText,
+    overallCidaGrade,
+    specialtiesWithGrades,
     raw: s,
   };
 }
@@ -289,6 +384,10 @@ export function exportWorkshopCsv(rows: WorkshopParticipantRow[], filenamePrefix
       .join(",")
   );
 
+  downloadCsvFile(headers, csvRows, filenamePrefix);
+}
+
+function downloadCsvFile(headers: string[], csvRows: string[], filenamePrefix: string): void {
   const csvContent = "\uFEFF" + [headers.join(","), ...csvRows].join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -337,14 +436,49 @@ export function exportMattersCsv(rows: WorkshopParticipantRow[], filenamePrefix:
       .join(",")
   );
 
-  const csvContent = "\uFEFF" + [headers.join(","), ...csvRows].join("\r\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${filenamePrefix}_${new Date().toISOString().split("T")[0]}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  downloadCsvFile(headers, csvRows, filenamePrefix);
+}
+
+export function exportSpecialtyCidaCsv(rows: WorkshopParticipantRow[], filenamePrefix: string): void {
+  if (rows.length === 0) {
+    alert("No specialty & CIDA grade records available to export.");
+    return;
+  }
+
+  const headers = [
+    "#",
+    "Reference Number",
+    "Organization Name",
+    "Category",
+    "Phone Number",
+    "Email",
+    "Overall CIDA Grade",
+    "All Specialties with CIDA Grade",
+    "Workshop Attendance",
+    "Submission Date",
+  ];
+
+  const csvRows = rows.map((r, idx) => {
+    const specText =
+      r.specialtiesWithGrades.length > 0
+        ? r.specialtiesWithGrades.map((s) => `${s.specialty} (Grade: ${s.grade})`).join("; ")
+        : "—";
+
+    return [
+      idx + 1,
+      r.ref,
+      r.orgName,
+      r.category,
+      r.orgPhone,
+      r.orgEmail,
+      r.overallCidaGrade,
+      specText,
+      r.willParticipate === "Yes" ? "Participating (Yes)" : r.willParticipate === "No" ? "Not Participating (No)" : "Unspecified",
+      r.submittedDate,
+    ]
+      .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+      .join(",");
+  });
+
+  downloadCsvFile(headers, csvRows, filenamePrefix);
 }

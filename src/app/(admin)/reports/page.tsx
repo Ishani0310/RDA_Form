@@ -26,10 +26,12 @@ import {
 } from "lucide-react";
 import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
 import MattersAnalysisCard from "@/components/admin/MattersAnalysisCard";
+import SpecialtyCidaAnalysisCard from "@/components/admin/SpecialtyCidaAnalysisCard";
 import {
   normalizeStakeholderCategory,
   extractWorkshopRowData,
   extractMattersList,
+  extractSpecialtiesWithGrades,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
 
@@ -140,6 +142,26 @@ export default function ReportsHubPage() {
     });
 
     return { orgsWithMatters, totalPoints, contractors, suppliers, officers, consultants };
+  }, [allValidForMatters]);
+
+  const specialtyCidaMetrics = useMemo(() => {
+    let orgCount = 0;
+    let totalSpecialties = 0;
+    const gradeSet = new Set<string>();
+
+    allValidForMatters.forEach((s) => {
+      const { overallCidaGrade, items } = extractSpecialtiesWithGrades(s.questionnaireData || {}, s.grade);
+      if (items.length > 0 || overallCidaGrade !== "—") {
+        orgCount++;
+        totalSpecialties += items.length;
+        if (overallCidaGrade !== "—") gradeSet.add(overallCidaGrade);
+        items.forEach((it) => {
+          if (it.grade && it.grade !== "—") gradeSet.add(it.grade);
+        });
+      }
+    });
+
+    return { orgCount, totalSpecialties, uniqueGradesCount: gradeSet.size };
   }, [allValidForMatters]);
 
   // Metrics computation
@@ -290,8 +312,8 @@ export default function ReportsHubPage() {
           </div>
         </div>
 
-        {/* Unified RDA Brand Colors: Participating, Not Participating, and Matters Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Unified RDA Brand Colors: Participating, Not Participating, Matters, and Specialties & CIDA Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* 1. PARTICIPATING CARD */}
           <div className="bg-white p-7 rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
             <div>
@@ -483,6 +505,54 @@ export default function ReportsHubPage() {
               </div>
             </div>
           </div>
+
+          {/* 4. SPECIALTIES & CIDA GRADE CARD */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-indigo-200 hover:border-indigo-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-semibold text-indigo-800 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200">
+                  {specialtyCidaMetrics.uniqueGradesCount} CIDA Grades
+                </span>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-indigo-600 transition-colors">
+                Specialties &amp; CIDA Grade
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Separate breakdown of registered technical specialties and individual CIDA grade classifications per organization.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {specialtyCidaMetrics.orgCount}
+                </span>
+                <span className="text-xs text-indigo-600 font-bold uppercase tracking-wider">
+                  Rated Organizations ({specialtyCidaMetrics.totalSpecialties} Specialties)
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              <Link
+                href="/reports/specialty-cida"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View Specialties &amp; CIDA Grade</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
+                <span>Ref No &amp; Contact</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>All Specialties</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Each CIDA Grade</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Visual Progress Split Bars (Unified RDA Theme) */}
@@ -586,6 +656,9 @@ export default function ReportsHubPage() {
 
         {/* Separate Matters Analysis Card with Table */}
         <MattersAnalysisCard records={allValidForMatters} loading={loading} id="matters-section" />
+
+        {/* Separate Specialties & CIDA Grade Card with Table */}
+        <SpecialtyCidaAnalysisCard records={allValidForMatters} loading={loading} id="specialty-cida-section" />
       </div>
     </div>
   );
