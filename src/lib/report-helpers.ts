@@ -91,25 +91,87 @@ export interface DuplicateOrgGroup {
   rows: WorkshopParticipantRow[];
 }
 
+function canonicalOrganizationKey(rawName: string): string {
+  let s = rawName
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[.,()\[\]{}\/\\'"_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Strip legal suffixes (e.g. (Pvt) Ltd, (Pte.) Ltd., Private Limited, PLC) repeatedly
+  s = s.replace(
+    /\b(private\s+limited|pvt\s+ltd|pte\s+ltd|private\s+ltd|pvt\s+limited|pte\s+limited|ltd|limited|plc|inc|llc|pvt|pte)\b/g,
+    " "
+  );
+
+  // Strip company-connector word "co" only if trailing
+  s = s.replace(/\bco\s*$/g, " ");
+
+  return s.replace(/[^a-z0-9]/g, "");
+}
+
+function editDistanceAtMost(a: string, b: string, maxDist: number): number {
+  if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+  if (a === b) return 0;
+
+  const dp = new Array<number>(b.length + 1);
+  for (let j = 0; j <= b.length; j++) dp[j] = j;
+
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    let rowMin = dp[0];
+    for (let j = 1; j <= b.length; j++) {
+      const temp = dp[j];
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
+      prev = temp;
+      if (dp[j] < rowMin) rowMin = dp[j];
+    }
+    if (rowMin > maxDist) return maxDist + 1;
+  }
+  return dp[b.length];
+}
+
 export function findDuplicateOrganizations(records: SubmissionReportRecord[]): DuplicateOrgGroup[] {
   const ignoredNames = new Set([
     "",
     "—",
-    "unknown entity",
-    "new registration draft",
-    "unnamed company",
-    "incomplete draft",
+    "unknownentity",
+    "newregistrationdraft",
+    "unnamedcompany",
+    "incompletedraft",
   ]);
 
+  const canonicalKeys: string[] = [];
   const groupsMap = new Map<string, WorkshopParticipantRow[]>();
 
   for (const s of records) {
     const row = extractWorkshopRowData(s);
-    const normKey = row.orgName.trim().toLowerCase().replace(/\s+/g, " ");
-    if (ignoredNames.has(normKey)) continue;
-    const list = groupsMap.get(normKey) || [];
-    list.push(row);
-    groupsMap.set(normKey, list);
+    const basicNorm = row.orgName.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!basicNorm || ignoredNames.has(basicNorm)) continue;
+
+    const canon = canonicalOrganizationKey(row.orgName) || basicNorm;
+    if (!canon || ignoredNames.has(canon)) continue;
+
+    let matchedKey = canon;
+    if (!groupsMap.has(canon) && canon.length >= 10) {
+      // Allow up to 2 character typos on long organization names (e.g. "christite" vs "christie")
+      const maxTypos = canon.length >= 14 ? 2 : 1;
+      for (const existing of canonicalKeys) {
+        if (existing.length >= 10 && editDistanceAtMost(canon, existing, maxTypos) <= maxTypos) {
+          matchedKey = existing;
+          break;
+        }
+      }
+    }
+
+    if (!groupsMap.has(matchedKey)) {
+      canonicalKeys.push(matchedKey);
+      groupsMap.set(matchedKey, []);
+    }
+    groupsMap.get(matchedKey)!.push(row);
   }
 
   const duplicates: DuplicateOrgGroup[] = [];

@@ -391,8 +391,13 @@ export default function DuplicateOrganizationsCard({
                             </div>
                           </td>
                         )}
-                        <td className="px-3 py-3 font-mono font-bold text-blue-950 whitespace-nowrap">
-                          {row.ref}
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <div className="font-mono font-bold text-blue-950">{row.ref}</div>
+                          {row.orgName !== group.organizationName && (
+                            <div className="text-[10px] text-slate-500 mt-0.5 font-sans whitespace-normal max-w-[190px]">
+                              {row.orgName}
+                            </div>
+                          )}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
                           <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200">
