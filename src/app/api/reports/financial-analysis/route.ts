@@ -8,6 +8,8 @@ export interface CompanyFinancialRecord {
   id: string;
   reference: string;
   companyName: string;
+  phone: string;
+  email: string;
   cidaGrade: string;
   category: string;
   province: string;
@@ -15,8 +17,9 @@ export interface CompanyFinancialRecord {
   attendance: string;
   status: string;
   submittedAt: string | null;
+  hasFinancialData: boolean;
 
-  // 5-Year Aggregated Financial Metrics (in LKR Millions or raw numbers)
+  // 5-Year Financial Metrics (full raw LKR numbers)
   metricsByYear: Record<
     string,
     {
@@ -24,14 +27,14 @@ export interface CompanyFinancialRecord {
       profitBeforeTax: number;
       totalAssets: number;
       totalLiabilities: number;
-      netWorth: number; // totalAssets - totalLiabilities
+      netWorth: number; // totalEquity ?? (totalAssets - totalLiabilities)
       currentAssets: number;
       currentLiabilities: number;
       workingCapital: number;
     }
   >;
 
-  // Highest / Latest Year Highlights for Fast Ranking & Sorting
+  // Highlights for sorting
   latestRevenue: number;
   latestProfit: number;
   latestNetWorth: number;
@@ -91,6 +94,27 @@ export async function GET(request: NextRequest) {
     for (const doc of docs) {
       const q = (doc as any).questionnaireData || {};
       const companyName = q.organizationName || (doc as any).contractor || "Unnamed Company";
+      if (companyName.toLowerCase().includes("testing") || companyName.toLowerCase().includes("dummy")) {
+        continue;
+      }
+
+      const rawPhone =
+        q.contactNumber ||
+        q.participant1?.mobileNumber ||
+        q.participant1?.mobile ||
+        q.supplierDetails?.phone ||
+        "";
+      const phone =
+        rawPhone && rawPhone !== "+94 11 000 0000" && rawPhone !== "N/A"
+          ? String(rawPhone).trim()
+          : "—";
+
+      const rawEmail = q.email || q.participant1?.email || q.supplierDetails?.email || "";
+      const email =
+        rawEmail && rawEmail !== "contact@rda.gov.lk" && rawEmail !== "contact@contractor.lk"
+          ? String(rawEmail).trim()
+          : "—";
+
       const cidaGrade = (q.cidaGrade || "Unregistered").trim() || "Unregistered";
       const fin = q.financialStatements || {};
 
@@ -98,6 +122,7 @@ export async function GET(request: NextRequest) {
       let peakRevenue5Y = 0;
       let revenueSum = 0;
       let validYearsCount = 0;
+      let hasFinancialData = false;
 
       for (const y of FINANCIAL_YEARS) {
         const yData = fin[y] || {};
@@ -107,8 +132,27 @@ export async function GET(request: NextRequest) {
         const liab = Number(yData.totalLiabilities) || 0;
         const ca = Number(yData.currentAssets) || 0;
         const cl = Number(yData.currentLiabilities) || 0;
-        const netWorth = assets - liab;
-        const workingCapital = ca - cl;
+        const netWorth =
+          yData.totalEquity !== null && yData.totalEquity !== undefined && yData.totalEquity !== ""
+            ? Number(yData.totalEquity) || 0
+            : assets - liab;
+        const workingCapital =
+          yData.workingCapital !== null && yData.workingCapital !== undefined && yData.workingCapital !== ""
+            ? Number(yData.workingCapital) || 0
+            : ca - cl;
+
+        if (
+          rev !== 0 ||
+          pbt !== 0 ||
+          assets !== 0 ||
+          liab !== 0 ||
+          ca !== 0 ||
+          cl !== 0 ||
+          netWorth !== 0 ||
+          workingCapital !== 0
+        ) {
+          hasFinancialData = true;
+        }
 
         metricsByYear[y] = {
           totalRevenue: rev,
@@ -133,13 +177,18 @@ export async function GET(request: NextRequest) {
       const latestProfit = Number(latestY.profitBeforeTax) || 0;
       const latestAssets = Number(latestY.totalAssets) || 0;
       const latestLiabilities = Number(latestY.totalLiabilities) || 0;
-      const latestNetWorth = latestAssets - latestLiabilities;
+      const latestNetWorth =
+        latestY.totalEquity !== null && latestY.totalEquity !== undefined && latestY.totalEquity !== ""
+          ? Number(latestY.totalEquity) || 0
+          : latestAssets - latestLiabilities;
       const averageRevenue5Y = validYearsCount > 0 ? Math.round(revenueSum / validYearsCount) : 0;
 
       const record: CompanyFinancialRecord = {
         id: doc._id.toString(),
         reference: doc.submissionReference,
         companyName,
+        phone,
+        email,
         cidaGrade,
         category: q.participantCategory || "Contractor",
         province: (doc as any).provincialOffice || q.province || "—",
@@ -147,6 +196,7 @@ export async function GET(request: NextRequest) {
         attendance: q.willParticipate || "—",
         status: doc.status || "Submitted",
         submittedAt: doc.submittedAt ? new Date(doc.submittedAt).toISOString() : null,
+        hasFinancialData,
         metricsByYear,
         latestRevenue,
         latestProfit,
@@ -160,6 +210,7 @@ export async function GET(request: NextRequest) {
       if (search) {
         const matchesSearch =
           companyName.toLowerCase().includes(search) ||
+          phone.toLowerCase().includes(search) ||
           cidaGrade.toLowerCase().includes(search) ||
           doc.submissionReference.toLowerCase().includes(search) ||
           record.province.toLowerCase().includes(search);
