@@ -6,6 +6,7 @@ import {
   Building2,
   Truck,
   Landmark,
+  Briefcase,
   UserCheck,
   FileSpreadsheet,
   Printer,
@@ -14,6 +15,12 @@ import {
   ArrowRight,
   ChevronRight,
 } from "lucide-react";
+import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
+import {
+  normalizeStakeholderCategory,
+  extractWorkshopRowData,
+  exportWorkshopCsv,
+} from "@/lib/report-helpers";
 
 interface SubmissionItem {
   id: string;
@@ -75,7 +82,7 @@ export default function ParticipatingHubPage() {
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
       if (orgName.includes("testing") || orgName.includes("dummy")) return false;
-      if (s.formId === "RDA-SUPPLIER-Q") return false;
+      if (s.formId === "RDA-SUPPLIER-Q" && q.willParticipate !== "Yes") return false;
       return q.willParticipate === "Yes";
     });
   }, [submissions]);
@@ -85,14 +92,15 @@ export default function ParticipatingHubPage() {
     let contractors = 0;
     let suppliers = 0;
     let officers = 0;
+    let consultants = 0;
 
     participatingSubmissions.forEach((s) => {
-      const q = s.questionnaireData || {};
-      const cat = (q.participantCategory || s.category || "").toLowerCase();
+      const cat = normalizeStakeholderCategory(s);
 
-      if (cat.includes("contractor")) contractors++;
-      else if (cat.includes("supplier")) suppliers++;
-      else if (cat.includes("officer") || cat.includes("gov")) officers++;
+      if (cat === "Contractor") contractors++;
+      else if (cat === "Supplier") suppliers++;
+      else if (cat === "Government Officer") officers++;
+      else if (cat === "Consultant") consultants++;
     });
 
     return {
@@ -100,82 +108,13 @@ export default function ParticipatingHubPage() {
       contractors,
       suppliers,
       officers,
+      consultants,
     };
   }, [participatingSubmissions]);
 
   // Download All Participating as Excel
   const handleDownloadExcel = () => {
-    if (participatingSubmissions.length === 0) {
-      alert("No participating records available to export.");
-      return;
-    }
-
-    const headers = [
-      "Reference Number",
-      "Organization / Firm Name",
-      "Category",
-      "Workshop Attendance",
-      "CIDA Classification / Grade",
-      "Contact Person",
-      "Contact Phone",
-      "Official Email",
-      "District",
-      "Province",
-      "Submission Date",
-    ];
-
-    const rows = participatingSubmissions.map((s) => {
-      const q = s.questionnaireData || {};
-      const org = s.contractor || q.organizationName || q.supplierDetails?.companyName || "—";
-      const cat = q.participantCategory || s.category || "General";
-      const grade = q.cidaGrade || "—";
-      const contactPerson =
-        q.participant1?.name ||
-        q.representativeName ||
-        q.supplierDetails?.repName ||
-        q.officerDetails?.officerName ||
-        "—";
-      const phone =
-        q.contactNumber ||
-        q.participant1?.mobile ||
-        q.supplierDetails?.phone ||
-        q.officerDetails?.contactNumber ||
-        "—";
-      const email =
-        q.email ||
-        q.participant1?.email ||
-        q.supplierDetails?.email ||
-        q.officerDetails?.officialEmail ||
-        "—";
-      const district = q.district || q.operatingDistrict || "—";
-      const province = q.province || "—";
-      const date = formatDisplayDate(s.submittedAt || s.createdAt);
-
-      return [
-        s.ref || "",
-        org,
-        cat,
-        "Participating (Yes)",
-        grade,
-        contactPerson,
-        phone,
-        email,
-        district,
-        province,
-        date,
-      ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
-    });
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `RDA_Participating_Entities_${new Date().toISOString().split("T")[0]}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    exportWorkshopCsv(participatingSubmissions.map(extractWorkshopRowData), "RDA_Participating_Entities");
   };
 
   return (
@@ -242,8 +181,8 @@ export default function ParticipatingHubPage() {
           </div>
         </div>
 
-        {/* 3 Core Selection Cards: Contractors, Suppliers, Officers */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+        {/* 4 Core Selection Cards: Contractors, Suppliers, Officers, Consultants */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 pt-2">
           {/* 1. CONTRACTORS */}
           <div className="bg-white p-7 rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
             <div>
@@ -363,7 +302,50 @@ export default function ParticipatingHubPage() {
               </Link>
             </div>
           </div>
+
+          {/* 4. CONSULTANTS */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-slate-200 hover:border-blue-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-sm">
+                  <Briefcase className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-semibold text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+                  Consultancy
+                </span>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-blue-600 transition-colors">
+                Consultants
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Engineering consultants and advisory firms confirmed to attend.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {counts.consultants}
+                </span>
+                <span className="text-xs text-blue-600 font-bold uppercase tracking-wider">
+                  Confirmed Consultants
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <Link
+                href="/reports/participating/consultants"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View Consultants</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
         </div>
+
+        {/* Full Workshop Participating Stakeholders Table */}
+        <ParticipatingWorkshopTable records={participatingSubmissions} loading={loading} />
       </div>
     </div>
   );

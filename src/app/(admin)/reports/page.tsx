@@ -9,6 +9,7 @@ import {
   Building2,
   Truck,
   Landmark,
+  Briefcase,
   FileSpreadsheet,
   Printer,
   RefreshCw,
@@ -22,6 +23,12 @@ import {
   Clock,
   ArrowRight,
 } from "lucide-react";
+import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
+import {
+  normalizeStakeholderCategory,
+  extractWorkshopRowData,
+  exportWorkshopCsv,
+} from "@/lib/report-helpers";
 
 interface SubmissionItem {
   id: string;
@@ -87,11 +94,15 @@ export default function ReportsHubPage() {
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
       if (orgName.includes("testing") || orgName.includes("dummy")) return false;
-      // Only exclude submissions from the new standalone supplier form (RDA-SUPPLIER-Q)
-      if (s.formId === "RDA-SUPPLIER-Q") return false;
+      // Exclude standalone supplier records unless explicitly marked attending
+      if (s.formId === "RDA-SUPPLIER-Q" && q.willParticipate !== "Yes") return false;
       return true;
     });
   }, [submissions]);
+
+  const participatingSubmissions = useMemo(() => {
+    return cleanSubmissions.filter((s) => s.questionnaireData?.willParticipate === "Yes");
+  }, [cleanSubmissions]);
 
   // Metrics computation
   const metrics = useMemo(() => {
@@ -111,27 +122,35 @@ export default function ReportsHubPage() {
     let partOfficers = 0;
     let notPartOfficers = 0;
 
+    let totalConsultants = 0;
+    let partConsultants = 0;
+    let notPartConsultants = 0;
+
     cleanSubmissions.forEach((s) => {
       const q = s.questionnaireData || {};
-      const cat = (q.participantCategory || s.category || "").toLowerCase();
+      const cat = normalizeStakeholderCategory(s);
       const isPart = q.willParticipate === "Yes";
       const isNotPart = q.willParticipate === "No";
 
       if (isPart) participatingCount++;
       if (isNotPart) notParticipatingCount++;
 
-      if (cat.includes("contractor")) {
+      if (cat === "Contractor") {
         totalContractors++;
         if (isPart) partContractors++;
         if (isNotPart) notPartContractors++;
-      } else if (cat.includes("supplier")) {
+      } else if (cat === "Supplier") {
         totalSuppliers++;
         if (isPart) partSuppliers++;
         if (isNotPart) notPartSuppliers++;
-      } else if (cat.includes("officer") || cat.includes("gov")) {
+      } else if (cat === "Government Officer") {
         totalOfficers++;
         if (isPart) partOfficers++;
         if (isNotPart) notPartOfficers++;
+      } else if (cat === "Consultant") {
+        totalConsultants++;
+        if (isPart) partConsultants++;
+        if (isNotPart) notPartConsultants++;
       }
     });
 
@@ -153,90 +172,15 @@ export default function ReportsHubPage() {
       totalOfficers,
       partOfficers,
       notPartOfficers,
+      totalConsultants,
+      partConsultants,
+      notPartConsultants,
     };
   }, [cleanSubmissions]);
 
   // Download Entire Analytics Dataset as Excel (.csv with UTF-8 BOM)
   const handleDownloadExcel = () => {
-    if (cleanSubmissions.length === 0) {
-      alert("No official records available to export.");
-      return;
-    }
-
-    const headers = [
-      "Reference Number",
-      "Organization / Firm Name",
-      "Category",
-      "Workshop Attendance",
-      "CIDA Classification / Grade",
-      "Contact Person",
-      "Contact Phone",
-      "Official Email",
-      "District",
-      "Province",
-      "Submission Date",
-      "Status",
-    ];
-
-    const rows = cleanSubmissions.map((s) => {
-      const q = s.questionnaireData || {};
-      const org = s.contractor || q.organizationName || q.supplierDetails?.companyName || "—";
-      const cat = q.participantCategory || s.category || "General";
-      const attend =
-        q.willParticipate === "Yes"
-          ? "Participating (Yes)"
-          : q.willParticipate === "No"
-          ? "Not Participating (No)"
-          : "Unspecified";
-      const grade = q.cidaGrade || s.grade || "—";
-      const contactPerson =
-        q.participant1?.name ||
-        q.representativeName ||
-        q.supplierDetails?.repName ||
-        q.officerDetails?.officerName ||
-        "—";
-      const phone =
-        q.contactNumber ||
-        q.participant1?.mobile ||
-        q.supplierDetails?.phone ||
-        q.officerDetails?.contactNumber ||
-        "—";
-      const email =
-        q.email ||
-        q.participant1?.email ||
-        q.supplierDetails?.email ||
-        q.officerDetails?.officialEmail ||
-        "—";
-      const district = q.district || q.operatingDistrict || "—";
-      const province = s.provincialOffice || q.province || "—";
-      const date = formatDisplayDate(s.submittedAt || s.createdAt);
-
-      return [
-        s.ref || "",
-        org,
-        cat,
-        attend,
-        grade,
-        contactPerson,
-        phone,
-        email,
-        district,
-        province,
-        date,
-        s.status || "Submitted",
-      ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
-    });
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `RDA_Master_Submissions_Report_${new Date().toISOString().split("T")[0]}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    exportWorkshopCsv(cleanSubmissions.map(extractWorkshopRowData), "RDA_Master_Submissions_Report");
   };
 
   return (
@@ -349,7 +293,7 @@ export default function ReportsHubPage() {
               </Link>
 
               {/* Sub-Category Selection */}
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around text-xs font-medium text-slate-600">
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
                 <Link
                   href="/reports/participating/contractors"
                   className="text-blue-600 hover:text-blue-800 hover:underline font-semibold"
@@ -369,6 +313,13 @@ export default function ReportsHubPage() {
                   className="text-blue-600 hover:text-blue-800 hover:underline font-semibold"
                 >
                   Officers ({metrics.partOfficers})
+                </Link>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <Link
+                  href="/reports/participating/consultants"
+                  className="text-blue-600 hover:text-blue-800 hover:underline font-semibold"
+                >
+                  Consultants ({metrics.partConsultants})
                 </Link>
               </div>
             </div>
@@ -413,7 +364,7 @@ export default function ReportsHubPage() {
               </Link>
 
               {/* Sub-Category Selection */}
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around text-xs font-medium text-slate-600">
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
                 <Link
                   href="/reports/not-participating/contractors"
                   className="text-blue-600 hover:text-blue-800 hover:underline font-semibold"
@@ -433,6 +384,13 @@ export default function ReportsHubPage() {
                   className="text-blue-600 hover:text-blue-800 hover:underline font-semibold"
                 >
                   Officers ({metrics.notPartOfficers})
+                </Link>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <Link
+                  href="/reports/not-participating/consultants"
+                  className="text-blue-600 hover:text-blue-800 hover:underline font-semibold"
+                >
+                  Consultants ({metrics.notPartConsultants})
                 </Link>
               </div>
             </div>
@@ -482,7 +440,7 @@ export default function ReportsHubPage() {
                 </span>
                 <span className="text-slate-500 font-mono">
                   {metrics.totalContractors} Contractors &bull; {metrics.totalSuppliers} Suppliers &bull;{" "}
-                  {metrics.totalOfficers} Officers
+                  {metrics.totalOfficers} Officers &bull; {metrics.totalConsultants} Consultants
                 </span>
               </div>
               <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex">
@@ -505,7 +463,7 @@ export default function ReportsHubPage() {
                         : 0
                     }%`,
                   }}
-                  className="bg-blue-400 h-full transition-all"
+                  className="bg-purple-500 h-full transition-all"
                   title={`Suppliers: ${metrics.totalSuppliers}`}
                 />
                 <div
@@ -516,13 +474,27 @@ export default function ReportsHubPage() {
                         : 0
                     }%`,
                   }}
-                  className="bg-slate-400 h-full transition-all"
+                  className="bg-emerald-500 h-full transition-all"
                   title={`Officers: ${metrics.totalOfficers}`}
+                />
+                <div
+                  style={{
+                    width: `${
+                      metrics.total > 0
+                        ? Math.round((metrics.totalConsultants / metrics.total) * 100)
+                        : 0
+                    }%`,
+                  }}
+                  className="bg-amber-500 h-full transition-all"
+                  title={`Consultants: ${metrics.totalConsultants}`}
                 />
               </div>
             </div>
           </div>
         </div>
+
+        {/* Full Workshop Participating Stakeholders Table */}
+        <ParticipatingWorkshopTable records={participatingSubmissions} loading={loading} />
       </div>
     </div>
   );

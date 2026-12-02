@@ -27,6 +27,11 @@ import {
   FileText,
   X,
 } from "lucide-react";
+import {
+  normalizeStakeholderCategory,
+  extractWorkshopRowData,
+  exportWorkshopCsv,
+} from "@/lib/report-helpers";
 
 export interface FormattedRecord {
   id: string;
@@ -49,11 +54,11 @@ interface ReportDirectoryViewProps {
   title: string;
   subtitle: string;
   attendanceFilter: "Yes" | "No" | "all";
-  categoryFilter: "Contractor" | "Supplier" | "Government Officer" | "all";
+  categoryFilter: "Contractor" | "Supplier" | "Government Officer" | "Consultant" | "all";
   parentPath?: string;
   parentLabel?: string;
   currentPath: string;
-  activeTabKey: "all" | "contractors" | "suppliers" | "officers";
+  activeTabKey: "all" | "contractors" | "suppliers" | "officers" | "consultants";
 }
 
 function formatDisplayDate(val: any): string {
@@ -151,8 +156,8 @@ export default function ReportDirectoryView({
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
       if (orgName.includes("testing") || orgName.includes("dummy")) return false;
 
-      // Exclude only the new standalone supplier form
-      if (s.formId === "RDA-SUPPLIER-Q") return false;
+      // Exclude standalone supplier records unless explicitly marked attending
+      if (s.formId === "RDA-SUPPLIER-Q" && q.willParticipate !== "Yes") return false;
 
       if (attendanceFilter === "Yes" && q.willParticipate !== "Yes") return false;
       if (attendanceFilter === "No" && q.willParticipate !== "No") return false;
@@ -167,29 +172,31 @@ export default function ReportDirectoryView({
     let contractors = 0;
     let suppliers = 0;
     let officers = 0;
+    let consultants = 0;
 
     attendanceBaseRecords.forEach((s) => {
-      const q = s.questionnaireData || {};
-      const cat = (q.participantCategory || s.category || "").toLowerCase();
+      const cat = normalizeStakeholderCategory(s);
       all++;
-      if (cat.includes("contractor")) contractors++;
-      else if (cat.includes("supplier")) suppliers++;
-      else if (cat.includes("officer") || cat.includes("gov")) officers++;
+      if (cat === "Contractor") contractors++;
+      else if (cat === "Supplier") suppliers++;
+      else if (cat === "Government Officer") officers++;
+      else if (cat === "Consultant") consultants++;
     });
 
-    return { all, contractors, suppliers, officers };
+    return { all, contractors, suppliers, officers, consultants };
   }, [attendanceBaseRecords]);
 
   // Filtered dataset according to category, search, district, date
   const filteredRecords = useMemo(() => {
     return attendanceBaseRecords.filter((s) => {
       const q = s.questionnaireData || {};
-      const cat = (q.participantCategory || s.category || "").toLowerCase();
+      const cat = normalizeStakeholderCategory(s);
 
       // Category check
-      if (categoryFilter === "Contractor" && !cat.includes("contractor")) return false;
-      if (categoryFilter === "Supplier" && !cat.includes("supplier")) return false;
-      if (categoryFilter === "Government Officer" && !cat.includes("officer") && !cat.includes("gov")) return false;
+      if (categoryFilter === "Contractor" && cat !== "Contractor") return false;
+      if (categoryFilter === "Supplier" && cat !== "Supplier") return false;
+      if (categoryFilter === "Government Officer" && cat !== "Government Officer") return false;
+      if (categoryFilter === "Consultant" && cat !== "Consultant") return false;
 
       // District check
       if (districtFilter !== "All Districts") {
@@ -218,40 +225,26 @@ export default function ReportDirectoryView({
       // Search term
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase();
-        const org = (s.contractor || q.organizationName || q.supplierDetails?.companyName || "").toLowerCase();
-        const contactName = (
-          q.participant1?.name ||
-          q.representativeName ||
-          q.supplierDetails?.repName ||
-          q.officerDetails?.officerName ||
-          ""
-        ).toLowerCase();
-        const phone = (
-          q.contactNumber ||
-          q.participant1?.mobile ||
-          q.supplierDetails?.phone ||
-          q.officerDetails?.contactNumber ||
-          ""
-        ).toLowerCase();
-        const email = (
-          q.email ||
-          q.participant1?.email ||
-          q.supplierDetails?.email ||
-          q.officerDetails?.officialEmail ||
-          ""
-        ).toLowerCase();
-        const ref = (s.ref || "").toLowerCase();
-        const reg = (s.regNo || "").toLowerCase();
-        const dist = (q.district || "").toLowerCase();
-
-        const match =
-          org.includes(term) ||
-          contactName.includes(term) ||
-          phone.includes(term) ||
-          email.includes(term) ||
-          ref.includes(term) ||
-          reg.includes(term) ||
-          dist.includes(term);
+        const row = extractWorkshopRowData(s);
+        const match = [
+          row.orgName,
+          row.p1Name,
+          row.p1Phone,
+          row.p1Designation,
+          row.p1Email,
+          row.p2Name,
+          row.p2Phone,
+          row.p2Email,
+          row.orgPhone,
+          row.orgEmail,
+          row.ref,
+          s.regNo || "",
+          row.district,
+          row.category,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(term);
 
         if (!match) return false;
       }
@@ -290,79 +283,8 @@ export default function ReportDirectoryView({
 
   // Export to Excel / CSV with BOM
   const handleDownloadExcel = () => {
-    if (filteredRecords.length === 0) {
-      alert("No records to export matching current filters.");
-      return;
-    }
-
-    const headers = [
-      "Reference Number",
-      "Organization / Firm Name",
-      "Category",
-      "Workshop Attendance",
-      "CIDA Classification / Grade",
-      "Contact Person",
-      "Contact Phone",
-      "Official Email",
-      ...(showLocation ? ["District", "Province"] : []),
-      "Submission Date",
-      "Status",
-    ];
-
-    const rows = filteredRecords.map((s) => {
-      const q = s.questionnaireData || {};
-      const org = s.contractor || q.organizationName || q.supplierDetails?.companyName || "—";
-      const cat = q.participantCategory || s.category || "General";
-      const attend = q.willParticipate === "Yes" ? "Participating (Yes)" : q.willParticipate === "No" ? "Not Participating (No)" : "Unspecified";
-      const grade = q.cidaGrade || s.grade || "—";
-      const contactPerson =
-        q.participant1?.name ||
-        q.representativeName ||
-        q.supplierDetails?.repName ||
-        q.officerDetails?.officerName ||
-        "—";
-      const phone =
-        q.contactNumber ||
-        q.participant1?.mobile ||
-        q.supplierDetails?.phone ||
-        q.officerDetails?.contactNumber ||
-        "—";
-      const email =
-        q.email ||
-        q.participant1?.email ||
-        q.supplierDetails?.email ||
-        q.officerDetails?.officialEmail ||
-        "—";
-      const district = q.district || q.operatingDistrict || "—";
-      const province = s.provincialOffice || q.province || "—";
-      const date = formatDisplayDate(s.submittedAt || s.createdAt);
-
-      return [
-        s.ref || "",
-        org,
-        cat,
-        attend,
-        grade,
-        contactPerson,
-        phone,
-        email,
-        ...(showLocation ? [district, province] : []),
-        date,
-        s.status || "Submitted",
-      ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
-    });
-
-    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
     const sanitizedTitle = title.toLowerCase().replace(/[^a-z0-9]/g, "_");
-    a.href = url;
-    a.download = `RDA_Report_${sanitizedTitle}_${new Date().toISOString().split("T")[0]}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    exportWorkshopCsv(filteredRecords.map(extractWorkshopRowData), `RDA_Report_${sanitizedTitle}`);
   };
 
   // Download / Print as PDF
@@ -507,30 +429,36 @@ export default function ReportDirectoryView({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 uppercase tracking-wider font-semibold">
+                <tr className="bg-slate-100/80 border-b border-slate-200 text-slate-600 uppercase tracking-wider font-semibold text-[10px]">
                   <th className="p-3">#</th>
-                  <th className="p-3">Organization / Firm Name</th>
-                  <th className="p-3">Category</th>
-                  <th className="p-3">Contact Officer & Phone</th>
-                  <th className="p-3">Email Address</th>
-                  {showLocation && <th className="p-3">District / Province</th>}
-                  <th className="p-3">Classification / Grade</th>
-                  <th className="p-3">Workshop Attendance</th>
-                  <th className="p-3">Submission Date</th>
+                  <th className="p-3 whitespace-nowrap">Reference Number</th>
+                  <th className="p-3 min-w-[180px]">Organization Name</th>
+                  <th className="p-3 whitespace-nowrap">Category</th>
+                  <th className="p-3 whitespace-nowrap">Org Phone Number</th>
+                  <th className="p-3 whitespace-nowrap">Org Email</th>
+                  <th className="p-3 min-w-[140px]">Participant 1 Name</th>
+                  <th className="p-3 whitespace-nowrap">Participant 1 Phone</th>
+                  <th className="p-3 min-w-[120px]">Participant 1 Designation</th>
+                  <th className="p-3 whitespace-nowrap">Participant 1 Email</th>
+                  <th className="p-3 min-w-[130px]">Participant 2 Name</th>
+                  <th className="p-3 whitespace-nowrap">Participant 2 Phone</th>
+                  <th className="p-3 whitespace-nowrap">Participant 2 Email</th>
+                  {showLocation && <th className="p-3 whitespace-nowrap">District / Province</th>}
+                  <th className="p-3 whitespace-nowrap">Submission Date</th>
                   <th className="p-3 text-right print:hidden">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={showLocation ? 10 : 9} className="p-8 text-center text-slate-400">
+                    <td colSpan={showLocation ? 16 : 15} className="p-8 text-center text-slate-400">
                       <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-600" />
                       Loading verified records...
                     </td>
                   </tr>
                 ) : filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={showLocation ? 10 : 9} className="p-8 text-center text-slate-400">
+                    <td colSpan={showLocation ? 16 : 15} className="p-8 text-center text-slate-400">
                       <AlertCircle className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                       <p className="font-semibold text-slate-600">No matching records found.</p>
                       <p className="text-xs text-slate-400 mt-1">
@@ -540,94 +468,44 @@ export default function ReportDirectoryView({
                   </tr>
                 ) : (
                   filteredRecords.map((s, idx) => {
-                    const q = s.questionnaireData || {};
-                    const orgName = s.contractor || q.organizationName || q.supplierDetails?.companyName || "—";
-                    const cat = q.participantCategory || s.category || "General";
-                    const contactName =
-                      q.participant1?.name ||
-                      q.representativeName ||
-                      q.contactOfficer?.name ||
-                      q.supplierDetails?.repName ||
-                      q.officerDetails?.officerName ||
-                      (cat.toLowerCase().includes("supplier") ? "Supplier Contact" : "Authorized Representative");
-                    const phone =
-                      q.contactNumber ||
-                      q.participant1?.mobile ||
-                      q.supplierDetails?.phone ||
-                      q.officerDetails?.contactNumber ||
-                      "—";
-                    const email =
-                      q.email ||
-                      q.participant1?.email ||
-                      q.supplierDetails?.email ||
-                      q.officerDetails?.officialEmail ||
-                      "—";
-                    const district = q.district || q.operatingDistrict || "—";
-                    const province = s.provincialOffice || q.province || "—";
-                    const grade = q.cidaGrade || s.grade || "—";
-                    const isAttending = q.willParticipate === "Yes";
-                    const subDate = formatDisplayDate(s.submittedAt || s.createdAt);
+                    const row = extractWorkshopRowData(s);
 
                     return (
                       <tr key={s.id || idx} className="hover:bg-blue-50/40 transition-colors">
                         <td className="p-3 font-semibold text-slate-400">{idx + 1}</td>
-                        <td className="p-3 font-bold text-slate-900">
-                          <div>{orgName}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{s.ref}</div>
-                        </td>
-                        <td className="p-3">
+                        <td className="p-3 font-mono font-bold text-blue-950 whitespace-nowrap">{row.ref}</td>
+                        <td className="p-3 font-bold text-slate-900">{row.orgName}</td>
+                        <td className="p-3 whitespace-nowrap">
                           <span
                             className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              cat.toLowerCase().includes("contractor")
+                              row.category === "Contractor"
                                 ? "bg-blue-100 text-blue-800"
-                                : cat.toLowerCase().includes("supplier")
+                                : row.category === "Supplier"
                                 ? "bg-purple-100 text-purple-800"
+                                : row.category === "Consultant"
+                                ? "bg-amber-100 text-amber-800"
                                 : "bg-emerald-100 text-emerald-800"
                             }`}
                           >
-                            {cat}
+                            {row.category}
                           </span>
                         </td>
-                        <td className="p-3">
-                          <div className="font-semibold text-slate-800">{contactName}</div>
-                          <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                            <Phone className="w-3 h-3 text-slate-400" />
-                            {phone}
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <div className="text-slate-700 flex items-center gap-1">
-                            <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                            <span className="truncate max-w-[160px]" title={email}>
-                              {email}
-                            </span>
-                          </div>
-                        </td>
+                        <td className="p-3 font-mono whitespace-nowrap">{row.orgPhone}</td>
+                        <td className="p-3 font-mono whitespace-nowrap">{row.orgEmail}</td>
+                        <td className="p-3 font-semibold text-slate-800">{row.p1Name}</td>
+                        <td className="p-3 font-mono whitespace-nowrap">{row.p1Phone}</td>
+                        <td className="p-3 text-slate-600">{row.p1Designation}</td>
+                        <td className="p-3 font-mono whitespace-nowrap">{row.p1Email}</td>
+                        <td className="p-3 font-semibold text-slate-800">{row.p2Name}</td>
+                        <td className="p-3 font-mono whitespace-nowrap">{row.p2Phone}</td>
+                        <td className="p-3 font-mono whitespace-nowrap">{row.p2Email}</td>
                         {showLocation && (
-                          <td className="p-3">
-                            <div className="font-medium text-slate-800">{district}</div>
-                            <div className="text-[10px] text-slate-400">{province}</div>
+                          <td className="p-3 whitespace-nowrap">
+                            <div className="font-medium text-slate-800">{row.district}</div>
+                            <div className="text-[10px] text-slate-400">{row.province}</div>
                           </td>
                         )}
-                        <td className="p-3">
-                          <span className="font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                            {grade}
-                          </span>
-                        </td>
-                        <td className="p-3">
-                          {isAttending ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-                              <UserCheck className="w-3 h-3 text-blue-600" />
-                              Attending (Yes)
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
-                              <UserX className="w-3 h-3 text-slate-600" />
-                              Declined (No)
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-3 whitespace-nowrap text-slate-600 font-medium">{subDate}</td>
+                        <td className="p-3 whitespace-nowrap text-slate-600 font-medium">{row.submittedDate}</td>
                         <td className="p-3 text-right whitespace-nowrap print:hidden">
                           <button
                             type="button"
@@ -670,16 +548,18 @@ export default function ReportDirectoryView({
       </div>
 
       {/* Record Detail Modal */}
-      {selectedRecord && (
+      {selectedRecord && (() => {
+        const modalRow = extractWorkshopRowData(selectedRecord);
+        return (
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full p-6 space-y-5 my-8">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 space-y-5 my-8">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                   Official Record Filing
                 </span>
                 <span className="font-mono text-base font-black text-blue-950">
-                  {selectedRecord.ref}
+                  {modalRow.ref}
                 </span>
               </div>
               <button
@@ -697,42 +577,52 @@ export default function ReportDirectoryView({
                   Organization / Company Name
                 </span>
                 <span className="text-base font-bold text-slate-900 block mt-0.5">
-                  {selectedRecord.contractor || selectedRecord.questionnaireData?.organizationName || "—"}
+                  {modalRow.orgName}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Contact Phone Number
+                    Organization Phone Number
                   </span>
-                  <span className="font-semibold text-slate-800 block mt-1">
-                    {selectedRecord.questionnaireData?.contactNumber || selectedRecord.questionnaireData?.participant1?.mobile || "—"}
-                  </span>
+                  <span className="font-semibold text-slate-800 block mt-1">{modalRow.orgPhone}</span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Official Email
+                    Organization Email
                   </span>
-                  <span className="font-semibold text-blue-900 block mt-1 break-all">
-                    {selectedRecord.questionnaireData?.email || selectedRecord.questionnaireData?.participant1?.email || "—"}
-                  </span>
+                  <span className="font-semibold text-blue-900 block mt-1 break-all">{modalRow.orgEmail}</span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                     Stakeholder Category
                   </span>
-                  <span className="font-bold text-purple-800 block mt-1">
-                    {selectedRecord.questionnaireData?.participantCategory || selectedRecord.category || "Supplier"}
-                  </span>
+                  <span className="font-bold text-purple-800 block mt-1">{modalRow.category}</span>
                 </div>
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
                   <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                    Submission Timestamp
+                    Submission Date
                   </span>
-                  <span className="font-semibold text-slate-800 block mt-1">
-                    {formatDisplayDate(selectedRecord.submittedAt || selectedRecord.createdAt)}
+                  <span className="font-semibold text-slate-800 block mt-1">{modalRow.submittedDate}</span>
+                </div>
+                <div className="bg-blue-50/50 border border-blue-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold text-blue-800 uppercase tracking-wider block">
+                    Participant 1
                   </span>
+                  <span className="font-bold text-slate-900 block mt-1">{modalRow.p1Name}</span>
+                  <span className="text-slate-600 block mt-0.5">Designation: {modalRow.p1Designation}</span>
+                  <span className="text-slate-700 font-mono block mt-0.5">Phone: {modalRow.p1Phone}</span>
+                  <span className="text-blue-900 font-mono block mt-0.5 break-all">Email: {modalRow.p1Email}</span>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider block">
+                    Participant 2
+                  </span>
+                  <span className="font-bold text-slate-900 block mt-1">{modalRow.p2Name}</span>
+                  <span className="text-slate-600 block mt-0.5">Designation: {modalRow.p2Designation}</span>
+                  <span className="text-slate-700 font-mono block mt-0.5">Phone: {modalRow.p2Phone}</span>
+                  <span className="text-blue-900 font-mono block mt-0.5 break-all">Email: {modalRow.p2Email}</span>
                 </div>
               </div>
             </div>
@@ -756,7 +646,8 @@ export default function ReportDirectoryView({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

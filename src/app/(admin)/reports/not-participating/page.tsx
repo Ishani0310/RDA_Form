@@ -6,6 +6,7 @@ import {
   Building2,
   Truck,
   Landmark,
+  Briefcase,
   UserX,
   FileSpreadsheet,
   Printer,
@@ -85,12 +86,18 @@ export default function NotParticipatingHubPage() {
     let contractors = 0;
     let suppliers = 0;
     let officers = 0;
+    let consultants = 0;
 
     notParticipatingSubmissions.forEach((s) => {
       const q = s.questionnaireData || {};
       const cat = (q.participantCategory || s.category || "").toLowerCase();
+      const isConsult =
+        cat.includes("consult") ||
+        s.formId === "RDA-CONSULTANT-Q" ||
+        s.ref?.toLowerCase().startsWith("consultant-");
 
-      if (cat.includes("contractor")) contractors++;
+      if (isConsult) consultants++;
+      else if (cat.includes("contractor")) contractors++;
       else if (cat.includes("supplier")) suppliers++;
       else if (cat.includes("officer") || cat.includes("gov")) officers++;
     });
@@ -100,6 +107,7 @@ export default function NotParticipatingHubPage() {
       contractors,
       suppliers,
       officers,
+      consultants,
     };
   }, [notParticipatingSubmissions]);
 
@@ -242,8 +250,8 @@ export default function NotParticipatingHubPage() {
           </div>
         </div>
 
-        {/* 3 Core Selection Cards: Contractors, Suppliers, Officers */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+        {/* 4 Core Selection Cards: Contractors, Suppliers, Officers, Consultants */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 pt-2">
           {/* 1. CONTRACTORS */}
           <div className="bg-white p-7 rounded-2xl border-2 border-slate-200 hover:border-slate-400 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
             <div>
@@ -359,6 +367,46 @@ export default function NotParticipatingHubPage() {
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
               >
                 <span>View Officers</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </div>
+
+          {/* 4. CONSULTANTS */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-slate-200 hover:border-slate-400 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-slate-800 text-white flex items-center justify-center shadow-sm">
+                  <Briefcase className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
+                  Consultancy
+                </span>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-slate-700 transition-colors">
+                Consultants
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Engineering consultants who indicated they cannot participate in the workshop.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {counts.consultants}
+                </span>
+                <span className="text-xs text-slate-500 font-bold uppercase tracking-wider">
+                  Non-Attendees
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <Link
+                href="/reports/not-participating/consultants"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View Consultants</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>
