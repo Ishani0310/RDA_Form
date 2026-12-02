@@ -83,6 +83,108 @@ export function extractRdaIcdpExperience(q: any): {
   return { status: "Unspecified", projectDetails: "—" };
 }
 
+export interface DuplicateOrgGroup {
+  key: string;
+  organizationName: string;
+  count: number;
+  uniqueEmailsCount: number;
+  rows: WorkshopParticipantRow[];
+}
+
+export function findDuplicateOrganizations(records: SubmissionReportRecord[]): DuplicateOrgGroup[] {
+  const ignoredNames = new Set([
+    "",
+    "—",
+    "unknown entity",
+    "new registration draft",
+    "unnamed company",
+    "incomplete draft",
+  ]);
+
+  const groupsMap = new Map<string, WorkshopParticipantRow[]>();
+
+  for (const s of records) {
+    const row = extractWorkshopRowData(s);
+    const normKey = row.orgName.trim().toLowerCase().replace(/\s+/g, " ");
+    if (ignoredNames.has(normKey)) continue;
+    const list = groupsMap.get(normKey) || [];
+    list.push(row);
+    groupsMap.set(normKey, list);
+  }
+
+  const duplicates: DuplicateOrgGroup[] = [];
+  for (const [key, rows] of groupsMap.entries()) {
+    if (rows.length < 2) continue;
+
+    const emailSet = new Set<string>();
+    for (const r of rows) {
+      if (r.orgEmail && r.orgEmail !== "—") emailSet.add(r.orgEmail.toLowerCase());
+      if (r.p1Email && r.p1Email !== "—") emailSet.add(r.p1Email.toLowerCase());
+    }
+
+    duplicates.push({
+      key,
+      organizationName: rows[0].orgName,
+      count: rows.length,
+      uniqueEmailsCount: emailSet.size,
+      rows,
+    });
+  }
+
+  duplicates.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.organizationName.localeCompare(b.organizationName);
+  });
+
+  return duplicates;
+}
+
+export function exportDuplicateOrgsCsv(groups: DuplicateOrgGroup[], filenamePrefix: string): void {
+  const flatRows = groups.flatMap((g) => g.rows.map((r) => ({ group: g, row: r })));
+  if (flatRows.length === 0) {
+    alert("No duplicate organization records available to export.");
+    return;
+  }
+
+  const headers = [
+    "#",
+    "Duplicate Organization Group",
+    "Entries Count",
+    "Unique Emails Count",
+    "Reference Number",
+    "Organization Name",
+    "Category",
+    "Organization Phone Number",
+    "Participant 1 Phone",
+    "Organization Email",
+    "Participant 1 Email",
+    "Status",
+    "Date",
+  ];
+
+  const csvRows = flatRows.map(({ group, row }, idx) =>
+    [
+      idx + 1,
+      group.organizationName,
+      group.count,
+      group.uniqueEmailsCount,
+      row.ref,
+      row.orgName,
+      row.category,
+      row.orgPhone,
+      row.p1Phone,
+      row.orgEmail,
+      row.p1Email,
+      row.status,
+      row.submittedDate,
+    ]
+      .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+      .join(",")
+  );
+
+  downloadCsvFile(headers, csvRows, filenamePrefix);
+}
+
 export interface SpecialtyGradeItem {
   specialty: string;
   grade: string;

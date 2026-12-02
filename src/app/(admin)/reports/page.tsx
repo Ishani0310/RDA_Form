@@ -23,17 +23,20 @@ import {
   Clock,
   ArrowRight,
   MessageSquareText,
+  CopyCheck,
 } from "lucide-react";
 import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
 import MattersAnalysisCard from "@/components/admin/MattersAnalysisCard";
 import SpecialtyCidaAnalysisCard from "@/components/admin/SpecialtyCidaAnalysisCard";
 import RdaIcdpExperienceCard from "@/components/admin/RdaIcdpExperienceCard";
+import DuplicateOrganizationsCard from "@/components/admin/DuplicateOrganizationsCard";
 import {
   normalizeStakeholderCategory,
   extractWorkshopRowData,
   extractMattersList,
   extractSpecialtiesWithGrades,
   extractRdaIcdpExperience,
+  findDuplicateOrganizations,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
 
@@ -77,7 +80,7 @@ export default function ReportsHubPage() {
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/submissions?page=1&limit=5000&status=submitted");
+      const res = await fetch("/api/submissions?page=1&limit=5000&includeDrafts=true");
       if (!res.ok) throw new Error("Failed to load records");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -180,6 +183,22 @@ export default function ReportsHubPage() {
 
     return { rda, icdp, both, totalExperienced: rda + icdp + both };
   }, [allValidForMatters]);
+
+  // All non-demo records (Submitted + Drafts) for Same / Duplicate Organization Name detection
+  const allNonDemoRecords = useMemo(() => {
+    return submissions.filter((s) => {
+      const q = s.questionnaireData || {};
+      const orgName = (s.contractor || q.organizationName || "").toLowerCase();
+      if (orgName.includes("testing") || orgName.includes("dummy")) return false;
+      return true;
+    });
+  }, [submissions]);
+
+  const duplicateOrgMetrics = useMemo(() => {
+    const groups = findDuplicateOrganizations(allNonDemoRecords);
+    const totalEntries = groups.reduce((acc, g) => acc + g.count, 0);
+    return { orgGroupsCount: groups.length, totalEntries };
+  }, [allNonDemoRecords]);
 
   // Metrics computation
   const metrics = useMemo(() => {
@@ -572,50 +591,97 @@ export default function ReportsHubPage() {
           </div>
 
           {/* 5. RDA / ICDP PRIOR EXPERIENCE CARD */}
-          <div className="bg-white p-7 rounded-2xl border-2 border-teal-200 hover:border-teal-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group md:col-span-2">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
-                    <Landmark className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
-                      RDA / ICDP Prior Work Experience
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Separate analysis of organizations that have already worked with RDA, ICDP, or Both.
-                    </p>
-                  </div>
+          <div className="bg-white p-7 rounded-2xl border-2 border-teal-200 hover:border-teal-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+                  <Landmark className="w-6 h-6" />
                 </div>
-
-                <div className="mt-4 flex items-center gap-6 flex-wrap">
-                  <div>
-                    <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight">
-                      {rdaIcdpMetrics.totalExperienced}
-                    </span>
-                    <span className="text-xs text-teal-700 font-bold uppercase tracking-wider ml-2">
-                      Experienced Entities
-                    </span>
-                  </div>
-                  <div className="bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/80 flex items-center gap-3 text-xs font-semibold text-slate-700">
-                    <span className="text-blue-700">RDA Only: {rdaIcdpMetrics.rda}</span>
-                    <span className="text-slate-300">&bull;</span>
-                    <span className="text-teal-700">ICDP Only: {rdaIcdpMetrics.icdp}</span>
-                    <span className="text-slate-300">&bull;</span>
-                    <span className="text-emerald-700">Both: {rdaIcdpMetrics.both}</span>
-                  </div>
-                </div>
+                <span className="text-xs font-semibold text-teal-800 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
+                  RDA / ICDP / Both
+                </span>
               </div>
 
-              <div className="shrink-0">
-                <Link
-                  href="/reports/rda-icdp-experience"
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
-                >
-                  <span>View RDA / ICDP Analysis</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-teal-700 transition-colors">
+                RDA / ICDP Prior Work Experience
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Separate analysis of organizations that have already worked with RDA, ICDP, or Both.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {rdaIcdpMetrics.totalExperienced}
+                </span>
+                <span className="text-xs text-teal-700 font-bold uppercase tracking-wider">
+                  Experienced Entities
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              <Link
+                href="/reports/rda-icdp-experience"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View RDA / ICDP Analysis</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
+                <span className="text-blue-700 font-semibold">RDA Only ({rdaIcdpMetrics.rda})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span className="text-teal-700 font-semibold">ICDP Only ({rdaIcdpMetrics.icdp})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span className="text-emerald-700 font-semibold">Both ({rdaIcdpMetrics.both})</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 6. DUPLICATE / SAME ORGANIZATION NAMES CARD */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-rose-200 hover:border-rose-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-sm">
+                  <CopyCheck className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-semibold text-rose-800 bg-rose-50 px-3 py-1 rounded-full border border-rose-200">
+                  {duplicateOrgMetrics.totalEntries} Total Filings
+                </span>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-rose-600 transition-colors">
+                Same / Duplicate Organization Names
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Organizations submitted or started multiple times with the same name and different emails or phones.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {duplicateOrgMetrics.orgGroupsCount}
+                </span>
+                <span className="text-xs text-rose-600 font-bold uppercase tracking-wider">
+                  Repeated Organizations
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              <Link
+                href="/reports/duplicate-organizations"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View Same Organization Analysis</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
+                <span>Same Org Name</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Phone Numbers</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>All Emails</span>
               </div>
             </div>
           </div>
@@ -728,6 +794,9 @@ export default function ReportsHubPage() {
 
         {/* Separate RDA / ICDP Prior Work Experience Card with Table */}
         <RdaIcdpExperienceCard records={allValidForMatters} loading={loading} id="rda-icdp-section" />
+
+        {/* Separate Same / Duplicate Organization Names Analysis Card with Table */}
+        <DuplicateOrganizationsCard records={allNonDemoRecords} loading={loading} id="duplicate-orgs-section" />
       </div>
     </div>
   );
