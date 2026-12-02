@@ -27,11 +27,13 @@ import {
 import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
 import MattersAnalysisCard from "@/components/admin/MattersAnalysisCard";
 import SpecialtyCidaAnalysisCard from "@/components/admin/SpecialtyCidaAnalysisCard";
+import RdaIcdpExperienceCard from "@/components/admin/RdaIcdpExperienceCard";
 import {
   normalizeStakeholderCategory,
   extractWorkshopRowData,
   extractMattersList,
   extractSpecialtiesWithGrades,
+  extractRdaIcdpExperience,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
 
@@ -162,6 +164,21 @@ export default function ReportsHubPage() {
     });
 
     return { orgCount, totalSpecialties, uniqueGradesCount: gradeSet.size };
+  }, [allValidForMatters]);
+
+  const rdaIcdpMetrics = useMemo(() => {
+    let rda = 0;
+    let icdp = 0;
+    let both = 0;
+
+    allValidForMatters.forEach((s) => {
+      const { status } = extractRdaIcdpExperience(s.questionnaireData || {});
+      if (status === "RDA") rda++;
+      else if (status === "ICDP") icdp++;
+      else if (status === "Both") both++;
+    });
+
+    return { rda, icdp, both, totalExperienced: rda + icdp + both };
   }, [allValidForMatters]);
 
   // Metrics computation
@@ -553,6 +570,55 @@ export default function ReportsHubPage() {
               </div>
             </div>
           </div>
+
+          {/* 5. RDA / ICDP PRIOR EXPERIENCE CARD */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-teal-200 hover:border-teal-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group md:col-span-2">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <Landmark className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
+                      RDA / ICDP Prior Work Experience
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Separate analysis of organizations that have already worked with RDA, ICDP, or Both.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center gap-6 flex-wrap">
+                  <div>
+                    <span className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight">
+                      {rdaIcdpMetrics.totalExperienced}
+                    </span>
+                    <span className="text-xs text-teal-700 font-bold uppercase tracking-wider ml-2">
+                      Experienced Entities
+                    </span>
+                  </div>
+                  <div className="bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/80 flex items-center gap-3 text-xs font-semibold text-slate-700">
+                    <span className="text-blue-700">RDA Only: {rdaIcdpMetrics.rda}</span>
+                    <span className="text-slate-300">&bull;</span>
+                    <span className="text-teal-700">ICDP Only: {rdaIcdpMetrics.icdp}</span>
+                    <span className="text-slate-300">&bull;</span>
+                    <span className="text-emerald-700">Both: {rdaIcdpMetrics.both}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                <Link
+                  href="/reports/rda-icdp-experience"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+                >
+                  <span>View RDA / ICDP Analysis</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Visual Progress Split Bars (Unified RDA Theme) */}
@@ -659,6 +725,9 @@ export default function ReportsHubPage() {
 
         {/* Separate Specialties & CIDA Grade Card with Table */}
         <SpecialtyCidaAnalysisCard records={allValidForMatters} loading={loading} id="specialty-cida-section" />
+
+        {/* Separate RDA / ICDP Prior Work Experience Card with Table */}
+        <RdaIcdpExperienceCard records={allValidForMatters} loading={loading} id="rda-icdp-section" />
       </div>
     </div>
   );

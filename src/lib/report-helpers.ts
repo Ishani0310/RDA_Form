@@ -47,7 +47,40 @@ export interface WorkshopParticipantRow {
   mattersText: string;
   overallCidaGrade: string;
   specialtiesWithGrades: SpecialtyGradeItem[];
+  rdaIcdpStatus: RdaIcdpExperienceStatus;
+  rdaIcdpProjectDetails: string;
   raw: SubmissionReportRecord;
+}
+
+export type RdaIcdpExperienceStatus = "RDA" | "ICDP" | "Both" | "No" | "Unspecified";
+
+export function extractRdaIcdpExperience(q: any): {
+  status: RdaIcdpExperienceStatus;
+  projectDetails: string;
+} {
+  const data = q || {};
+  const hasExp = String(data.hasRdaOrIcdpExperience || "").trim();
+  const typeRaw = String(data.rdaIcdpExperienceType || "").trim().toLowerCase();
+  const projectDetails = String(data.rdaIcdpProjectDetails || "").trim() || "—";
+
+  if (hasExp === "Yes") {
+    if (typeRaw === "rda" || (typeRaw.includes("rda") && !typeRaw.includes("icdp"))) {
+      return { status: "RDA", projectDetails };
+    }
+    if (typeRaw === "icdp" || (typeRaw.includes("icdp") && !typeRaw.includes("rda"))) {
+      return { status: "ICDP", projectDetails };
+    }
+    if (typeRaw === "both" || (typeRaw.includes("rda") && typeRaw.includes("icdp"))) {
+      return { status: "Both", projectDetails };
+    }
+    return { status: "Both", projectDetails };
+  }
+
+  if (hasExp === "No" || typeRaw === "none") {
+    return { status: "No", projectDetails: "—" };
+  }
+
+  return { status: "Unspecified", projectDetails: "—" };
 }
 
 export interface SpecialtyGradeItem {
@@ -298,6 +331,7 @@ export function extractWorkshopRowData(s: SubmissionReportRecord): WorkshopParti
   const matters = extractMattersList(q);
   const mattersText = matters.map((m, i) => (matters.length > 1 ? `${i + 1}. ${m}` : m)).join("\n");
   const { overallCidaGrade, items: specialtiesWithGrades } = extractSpecialtiesWithGrades(q, s.grade);
+  const { status: rdaIcdpStatus, projectDetails: rdaIcdpProjectDetails } = extractRdaIcdpExperience(q);
 
   return {
     id: s.id,
@@ -324,6 +358,8 @@ export function extractWorkshopRowData(s: SubmissionReportRecord): WorkshopParti
     mattersText,
     overallCidaGrade,
     specialtiesWithGrades,
+    rdaIcdpStatus,
+    rdaIcdpProjectDetails,
     raw: s,
   };
 }
@@ -479,6 +515,45 @@ export function exportSpecialtyCidaCsv(rows: WorkshopParticipantRow[], filenameP
       .map((val) => `"${String(val).replace(/"/g, '""')}"`)
       .join(",");
   });
+
+  downloadCsvFile(headers, csvRows, filenamePrefix);
+}
+
+export function exportRdaIcdpCsv(rows: WorkshopParticipantRow[], filenamePrefix: string): void {
+  if (rows.length === 0) {
+    alert("No RDA / ICDP experience records available to export.");
+    return;
+  }
+
+  const headers = [
+    "#",
+    "Reference Number",
+    "Organization Name",
+    "Category",
+    "Phone Number",
+    "Email",
+    "Worked With (RDA / ICDP / Both)",
+    "Project Details",
+    "Workshop Attendance",
+    "Submission Date",
+  ];
+
+  const csvRows = rows.map((r, idx) =>
+    [
+      idx + 1,
+      r.ref,
+      r.orgName,
+      r.category,
+      r.orgPhone,
+      r.orgEmail,
+      r.rdaIcdpStatus === "Both" ? "Both RDA & ICDP" : r.rdaIcdpStatus,
+      r.rdaIcdpProjectDetails,
+      r.willParticipate === "Yes" ? "Participating (Yes)" : r.willParticipate === "No" ? "Not Participating (No)" : "Unspecified",
+      r.submittedDate,
+    ]
+      .map((val) => `"${String(val).replace(/"/g, '""')}"`)
+      .join(",")
+  );
 
   downloadCsvFile(headers, csvRows, filenamePrefix);
 }
