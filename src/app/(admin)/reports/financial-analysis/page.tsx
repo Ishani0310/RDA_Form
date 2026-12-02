@@ -48,24 +48,6 @@ interface CompanyFinancialRecord {
   metricsByYear: Record<string, YearFinancialMetrics>;
 }
 
-const CIDA_GRADE_TABS = [
-  "ALL",
-  "CS2",
-  "CS1",
-  "C1",
-  "C2",
-  "C3",
-  "C4",
-  "C5",
-  "C6",
-  "C7",
-  "C8",
-  "C9",
-  "SP1",
-  "SP2",
-  "Other",
-];
-
 const FINANCIAL_YEARS_LIST = [
   "2024/2025",
   "2023/2024",
@@ -83,7 +65,6 @@ function formatFullNumber(val: number | undefined | null): string {
 
 export default function FinancialAnalyticsPage() {
   const [loading, setLoading] = useState(true);
-  const [selectedGrade, setSelectedGrade] = useState("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [onlyWithFinancials, setOnlyWithFinancials] = useState(false);
   const [companies, setCompanies] = useState<CompanyFinancialRecord[]>([]);
@@ -92,7 +73,7 @@ export default function FinancialAnalyticsPage() {
     setLoading(true);
     try {
       const params = new URLSearchParams({
-        grade: selectedGrade,
+        grade: "ALL",
         metric: "revenue",
         year: "2024/2025",
         search: searchTerm.trim(),
@@ -109,7 +90,7 @@ export default function FinancialAnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedGrade, searchTerm]);
+  }, [searchTerm]);
 
   useEffect(() => {
     fetchData();
@@ -135,7 +116,6 @@ export default function FinancialAnalyticsPage() {
       "Reference Number",
       "Organization Name",
       "Phone Number",
-      "CIDA Grade",
       "Financial Year",
       "Total Assets (LKR)",
       "Total Liabilities (LKR)",
@@ -164,7 +144,6 @@ export default function FinancialAnalyticsPage() {
           c.reference,
           c.companyName,
           c.phone,
-          c.cidaGrade,
           yr,
           m.totalAssets,
           m.totalLiabilities,
@@ -187,7 +166,7 @@ export default function FinancialAnalyticsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `RDA_Organization_Financial_Tables_${selectedGrade}_${new Date().toISOString().split("T")[0]}.csv`;
+    a.download = `RDA_Organization_Financial_Tables_${new Date().toISOString().split("T")[0]}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -245,8 +224,6 @@ export default function FinancialAnalyticsPage() {
                   <span><strong>Reference No:</strong> ${escapeHtml(c.reference)}</span>
                   <span>&bull;</span>
                   <span><strong>Phone:</strong> ${escapeHtml(c.phone)}</span>
-                  <span>&bull;</span>
-                  <span><strong>CIDA Grade:</strong> ${escapeHtml(c.cidaGrade)}</span>
                 </div>
               </div>
             </div>
@@ -313,7 +290,7 @@ export default function FinancialAnalyticsPage() {
   </div>
   <div class="wrap">
     <h1>Road Development Authority (RDA) &bull; Financial Analysis by Organization</h1>
-    <div class="sub">Total Organizations: ${displayedCompanies.length} &bull; CIDA Grade Filter: ${escapeHtml(selectedGrade)} &bull; All Figures in Full LKR &bull; Generated: ${new Date().toLocaleString("en-GB")}</div>
+    <div class="sub">Total Organizations: ${displayedCompanies.length} &bull; All Figures in Full LKR &bull; Generated: ${new Date().toLocaleString("en-GB")}</div>
     ${cardsHtml}
   </div>
 </body>
@@ -390,55 +367,33 @@ export default function FinancialAnalyticsPage() {
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider shrink-0 mr-1">
-              CIDA Grade:
-            </span>
-            {CIDA_GRADE_TABS.map((grade) => (
-              <button
-                key={grade}
-                type="button"
-                onClick={() => setSelectedGrade(grade)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                  selectedGrade === grade
-                    ? "bg-blue-950 text-white shadow-xs"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
-              >
-                {grade}
-              </button>
-            ))}
+      {/* Search & Filter Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="relative w-full sm:w-96">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search organization, phone, reference..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-900"
+            />
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setOnlyWithFinancials((v) => !v)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                onlyWithFinancials
-                  ? "bg-blue-900 text-white border-blue-900"
-                  : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-              }`}
-            >
-              {onlyWithFinancials
-                ? `With Financial Data Only (${withFinancialCount})`
-                : `Showing All (${companies.length}) • With Data: ${withFinancialCount}`}
-            </button>
-
-            <div className="relative min-w-[240px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search organization, phone, reference..."
-                className="w-full pl-8.5 pr-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-900"
-              />
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setOnlyWithFinancials((v) => !v)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer shrink-0 ${
+              onlyWithFinancials
+                ? "bg-blue-900 text-white border-blue-900"
+                : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+            }`}
+          >
+            {onlyWithFinancials
+              ? `With Financial Data Only (${withFinancialCount})`
+              : `Showing All (${companies.length}) • With Data: ${withFinancialCount}`}
+          </button>
         </div>
       </div>
 
@@ -473,9 +428,6 @@ export default function FinancialAnalyticsPage() {
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-100 text-blue-950 font-mono text-xs font-extrabold border border-blue-200">
                         <Hash className="w-3 h-3" />
                         {c.reference}
-                      </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200/80 text-slate-800">
-                        Grade: {c.cidaGrade}
                       </span>
                       {!c.hasFinancialData && (
                         <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
