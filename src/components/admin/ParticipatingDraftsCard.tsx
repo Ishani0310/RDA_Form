@@ -131,19 +131,19 @@ export default function ParticipatingDraftsCard({
         (r, i) => `
       <tr style="background:${i % 2 === 0 ? "#ffffff" : "#fffbeb"};">
         <td style="text-align:center;font-weight:bold;">${i + 1}</td>
-        <td style="font-family:monospace;font-weight:bold;white-space:nowrap;">${escapeHtml(r.ref)}</td>
+        <td style="font-weight:700;">${escapeHtml(r.ref)}</td>
         <td style="font-weight:700;">${escapeHtml(r.orgName)}</td>
         <td><strong>${escapeHtml(r.category)}</strong></td>
-        <td style="font-family:monospace;">${escapeHtml(r.orgEmail)}</td>
-        <td style="font-family:monospace;white-space:nowrap;">${escapeHtml(r.orgPhone)}</td>
+        <td>${escapeHtml(r.orgEmail)}</td>
+        <td>${escapeHtml(r.orgPhone)}</td>
         <td>${escapeHtml(r.p1Name)}</td>
         <td>${escapeHtml(r.p1Designation)}</td>
-        <td style="font-family:monospace;white-space:nowrap;">${escapeHtml(r.p1Phone)}</td>
-        <td style="font-family:monospace;">${escapeHtml(r.p1Email)}</td>
+        <td>${escapeHtml(r.p1Phone)}</td>
+        <td>${escapeHtml(r.p1Email)}</td>
         <td>${escapeHtml(r.p2Name)}</td>
         <td>${escapeHtml(r.p2Designation)}</td>
-        <td style="font-family:monospace;white-space:nowrap;">${escapeHtml(r.p2Phone)}</td>
-        <td style="font-family:monospace;">${escapeHtml(r.p2Email)}</td>
+        <td>${escapeHtml(r.p2Phone)}</td>
+        <td>${escapeHtml(r.p2Email)}</td>
       </tr>`
       )
       .join("");
@@ -154,18 +154,20 @@ export default function ParticipatingDraftsCard({
   <meta charset="utf-8" />
   <title>RDA Workshop Participating Drafts Directory</title>
   <style>
-    @page { size: A4 landscape; margin: 10mm; }
+    @page { size: A4 landscape; margin: 6mm; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body { font-family: Arial, sans-serif; margin: 0; color: #0f172a; font-size: 7.5pt; }
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #0f172a; font-size: 6.4pt; }
     .print-bar { background: #78350f; color: #fff; padding: 10px 18px; display: flex; justify-content: space-between; align-items: center; }
     .print-btn { background: #d97706; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
     .close-btn { background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; margin-left: 8px; }
-    .wrap { padding: 14px 18px; }
-    h1 { margin: 0; font-size: 13pt; color: #78350f; }
-    p { margin: 3px 0 10px 0; color: #475569; font-size: 8.5pt; }
-    table { width: 100%; border-collapse: collapse; }
-    th { background: #78350f; color: #fff; padding: 5px 6px; font-size: 7pt; text-align: left; text-transform: uppercase; border: 1px solid #92400e; }
-    td { border: 1px solid #cbd5e1; padding: 4px 6px; vertical-align: top; }
+    .wrap { padding: 12px 14px; }
+    h1 { margin: 0; font-size: 12pt; color: #78350f; }
+    p { margin: 2px 0 8px 0; color: #475569; font-size: 7.5pt; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    thead { display: table-header-group; }
+    tr { page-break-inside: avoid; break-inside: avoid; }
+    th { background: #78350f; color: #fff; padding: 4px 3px; font-size: 5.8pt; text-align: left; text-transform: uppercase; border: 1px solid #92400e; overflow-wrap: break-word; word-break: break-word; white-space: normal; line-height: 1.2; }
+    td { border: 1px solid #cbd5e1; padding: 3px 3px; vertical-align: top; overflow-wrap: anywhere; word-break: break-word; white-space: normal; line-height: 1.25; }
     @media print { .print-bar { display: none !important; } .wrap { padding: 0; } }
   </style>
 </head>
@@ -181,6 +183,22 @@ export default function ParticipatingDraftsCard({
     <h1>Road Development Authority (RDA) &bull; Workshop Participating Drafts Directory</h1>
     <p>Category Filter: ${escapeHtml(selectedCategory)} &bull; Total Participating Drafts: ${filteredRows.length} &bull; Generated: ${new Date().toLocaleString("en-GB")}</p>
     <table>
+      <colgroup>
+        <col style="width:2.2%;" />
+        <col style="width:7.2%;" />
+        <col style="width:10.5%;" />
+        <col style="width:5.3%;" />
+        <col style="width:9.5%;" />
+        <col style="width:6.3%;" />
+        <col style="width:7.5%;" />
+        <col style="width:6.2%;" />
+        <col style="width:6.0%;" />
+        <col style="width:9.5%;" />
+        <col style="width:7.5%;" />
+        <col style="width:6.2%;" />
+        <col style="width:6.0%;" />
+        <col style="width:10.1%;" />
+      </colgroup>
       <thead>
         <tr>
           <th>#</th>
