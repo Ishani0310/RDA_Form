@@ -418,7 +418,7 @@ export async function saveOrUpdateDraft(
             ]).catch(() => { });
 
             throw new Error(
-              `The email address "${candidateEmail}" has already been used for an official submission (${(existingSubmittedByEmail as any).submissionReference}). Each organization may only submit once per email address.`
+              `This email address has already been used for an official submission. Each organization may only submit once per email address.`
             );
           }
 
@@ -499,7 +499,7 @@ export async function saveOrUpdateDraft(
 
     if (existingSubmittedByEmail) {
       throw new Error(
-        `The email address "${candidateEmail}" has already been used for an official submission (${(existingSubmittedByEmail as any).submissionReference}). Each organization may only submit once per email address.`
+        `This email address has already been used for an official submission. Each organization may only submit once per email address.`
       );
     }
   }
@@ -903,17 +903,18 @@ export async function saveOrUpdateDraft(
 }
 
 /**
- * Retrieve draft data using a secure plain-text resume token OR an official Reference Number (e.g. RDA-ICDP-2026-00004 or DFT-...)
- * If a submission has been reverted to "Draft" by an administrator, this automatically restores/issues an active resume token.
+ * Retrieve draft data using a secure plain-text resume token OR (when authorized via Admin session or OTP verification) an official Reference Number, Email, or ICTAD Registration Number.
+ * If a submission has been reverted to "Draft" by an administrator, this automatically restores/issues an active resume token for authorized callers.
  */
 export async function getDraftByToken(
   rawTokenOrRef: string,
-  adminMode = false
+  options: boolean | { isAdmin?: boolean; verifiedSubmissionIds?: string[] } = false
 ): Promise<{
   submissionReference: string;
   resumeToken: string;
   status: string;
   isReadOnly: boolean;
+  isAdminVerified: boolean;
   editRequested: boolean;
   editRequestReason?: string;
   editRequestedAt?: string;
@@ -936,6 +937,9 @@ export async function getDraftByToken(
   };
   questionnaireData: Record<string, unknown>;
 }> {
+  const adminMode = typeof options === "boolean" ? options : Boolean(options?.isAdmin);
+  const verifiedSubmissionIds = typeof options === "boolean" ? [] : (options?.verifiedSubmissionIds || []);
+
   const identifier = (rawTokenOrRef || "").trim();
   if (!identifier) {
     throw new Error("Resume token or Reference Number is required to load a saved registration draft.");
@@ -948,7 +952,8 @@ export async function getDraftByToken(
   let activeResumeToken: string = "";
 
   // 1. Try finding by 64-character hex resume token
-  if (isValidTokenFormat(identifier)) {
+  const isHexResumeToken = isValidTokenFormat(identifier);
+  if (isHexResumeToken) {
     const tokenHash = hashResumeToken(identifier);
     draftTokenDoc = await DraftToken.findOne({ tokenHash });
     if (draftTokenDoc) {
@@ -976,6 +981,7 @@ export async function getDraftByToken(
         { "questionnaireData.email": candidateEmail },
         { "questionnaireData.participant1.email": candidateEmail },
         { "questionnaireData._emailSentTo": candidateEmail },
+        { "questionnaireData.supplierDetails.officialEmail": candidateEmail },
       ],
     }).sort({ updatedAt: -1, createdAt: -1 });
     if (submission) {
@@ -1003,6 +1009,28 @@ export async function getDraftByToken(
 
   if (!submission) {
     throw new Error("No registration or draft was found matching your Reference Number, Email, or Token. Please verify and try again.");
+  }
+
+  // Strict authorization gate:
+  // Only allow access when:
+  //  - Authenticated RDA officer session (`adminMode === true`), OR
+  //  - Caller presented an active, unrevoked, unexpired 64-char cryptographic resumeToken for an editable Draft/Action_Required form, OR
+  //  - Caller verified ownership via Email OTP (valid signed HttpOnly cookie matching submission._id).
+  const hasValidDraftTokenAccess = Boolean(
+    isHexResumeToken &&
+      draftTokenDoc &&
+      !draftTokenDoc.isRevoked &&
+      (!draftTokenDoc.expiresAt || new Date() <= draftTokenDoc.expiresAt) &&
+      (submission.status === "Draft" || submission.status === "Action_Required")
+  );
+  const hasOtpVerifiedAccess = verifiedSubmissionIds.includes(submission._id.toString());
+
+  if (!adminMode && !hasValidDraftTokenAccess && !hasOtpVerifiedAccess) {
+    const authErr = new Error(
+      "Verification required. Only the registrant (via Email OTP) or an authorized RDA Administrator can view this form."
+    ) as Error & { code?: string };
+    authErr.code = "OTP_VERIFICATION_REQUIRED";
+    throw authErr;
   }
 
   // Check if form is editable or read-only:
@@ -1054,9 +1082,10 @@ export async function getDraftByToken(
 
   return {
     submissionReference: submission.submissionReference,
-    resumeToken: activeResumeToken || identifier,
+    resumeToken: activeResumeToken,
     status: submission.status,
     isReadOnly,
+    isAdminVerified: adminMode,
     editRequested: Boolean(submission.editRequested),
     editRequestReason: submission.editRequestReason || "",
     editRequestedAt: submission.editRequestedAt ? new Date(submission.editRequestedAt).toISOString() : undefined,
@@ -1821,7 +1850,8 @@ export async function submitDirectDeclaration(
  */
 export async function requestEditPermission(
   identifier: string,
-  reason?: string
+  reason?: string,
+  options: { isAdmin?: boolean; verifiedSubmissionIds?: string[] } = {}
 ): Promise<{
   success: boolean;
   submissionReference: string;
@@ -1836,11 +1866,16 @@ export async function requestEditPermission(
   await connectToDatabase();
 
   let submission: any = null;
+  let hasActiveDraftToken = false;
   if (isValidTokenFormat(clean)) {
     const tokenHash = hashResumeToken(clean);
     const draftTokenDoc = await DraftToken.findOne({ tokenHash });
     if (draftTokenDoc) {
       submission = await Submission.findById(draftTokenDoc.submission);
+      hasActiveDraftToken = Boolean(
+        !draftTokenDoc.isRevoked &&
+          (!draftTokenDoc.expiresAt || new Date() <= draftTokenDoc.expiresAt)
+      );
     }
   }
 
@@ -1864,6 +1899,12 @@ export async function requestEditPermission(
 
   if (!submission) {
     throw new Error("No registration record was found matching your Reference Number or Email.");
+  }
+
+  const isAdmin = Boolean(options.isAdmin);
+  const isOtpVerified = Boolean(options.verifiedSubmissionIds?.includes(submission._id.toString()));
+  if (!isAdmin && !hasActiveDraftToken && !isOtpVerified) {
+    throw new Error("Verification required. Please verify via Email OTP before requesting edit permission.");
   }
 
   if (submission.status === "Draft") {

@@ -1074,15 +1074,36 @@ Inclusive Connectivity and Development Project (ICDP)
   // ---------------------------------------------------------------------------
   // 3. DISPATCH VIA RESOLVED EMAIL PROVIDER (EXACTLY ONE PROVIDER EXECUTES)
   // ---------------------------------------------------------------------------
+  return await dispatchEmailMessage({
+    provider,
+    to,
+    actualRecipient,
+    fromAddress,
+    subject,
+    text: textDetails,
+    html: htmlContent,
+  });
+}
+
+async function dispatchEmailMessage(params: {
+  provider: "gmail" | "resend" | "smtp" | "simulated";
+  to: string;
+  actualRecipient: string;
+  fromAddress: string;
+  subject: string;
+  text: string;
+  html: string;
+}): Promise<SendEmailResult> {
+  const { provider, to, actualRecipient, fromAddress, subject, text, html } = params;
 
   // PROVIDER 1: GMAIL API (OAuth 2.0)
   if (provider === "gmail") {
     try {
       const gmailResult = await sendEmailViaGmailApi({
-        to: to.trim(), // Sent directly to the applicant's real registered email address
+        to: to.trim(),
         subject,
-        text: textDetails,
-        html: htmlContent,
+        text,
+        html,
       });
 
       return {
@@ -1115,8 +1136,8 @@ Inclusive Connectivity and Development Project (ICDP)
           from: fromAddress,
           to: actualRecipient,
           subject,
-          text: textDetails,
-          html: htmlContent,
+          text,
+          html,
         });
 
         if (error) {
@@ -1131,7 +1152,7 @@ Inclusive Connectivity and Development Project (ICDP)
           };
         }
 
-        console.log(`[EmailService - Resend] Confirmation email accepted by Resend! Message ID: ${data?.id} -> ${actualRecipient}`);
+        console.log(`[EmailService - Resend] Email accepted by Resend! Message ID: ${data?.id} -> ${actualRecipient}`);
         return {
           success: true,
           provider: "resend",
@@ -1163,11 +1184,11 @@ Inclusive Connectivity and Development Project (ICDP)
           from: fromAddress,
           to: actualRecipient,
           subject,
-          text: textDetails,
-          html: htmlContent,
+          text,
+          html,
         });
 
-        console.log(`[EmailService - SMTP] Confirmation email sent successfully to ${actualRecipient}. MessageId: ${info.messageId}`);
+        console.log(`[EmailService - SMTP] Email sent successfully to ${actualRecipient}. MessageId: ${info.messageId}`);
         return {
           success: true,
           provider: "smtp",
@@ -1191,9 +1212,7 @@ Inclusive Connectivity and Development Project (ICDP)
   }
 
   // PROVIDER 4: LOCAL SIMULATED FALLBACK
-  console.log(`[EmailService - Simulated] Confirmation email generated for ${to}:`);
-  console.log(`  Reference: ${reference}`);
-  console.log(`  Recipient: ${actualRecipient}`);
+  console.log(`[EmailService - Simulated] Email generated for ${to} (subject: ${subject})`);
   return {
     success: true,
     provider: "simulated",
@@ -1202,4 +1221,99 @@ Inclusive Connectivity and Development Project (ICDP)
     intendedRecipient: to.trim(),
     simulated: true,
   };
+}
+
+export async function sendLookupOtpEmail(params: {
+  to: string;
+  code: string;
+  expiresMinutes?: number;
+}): Promise<SendEmailResult> {
+  const { to, code, expiresMinutes = 10 } = params;
+
+  if (!to || !to.trim()) {
+    return {
+      success: false,
+      provider: "gmail",
+      error: "Recipient email address is required.",
+    };
+  }
+
+  const provider = await resolveEmailProvider();
+  const configuredFrom = (process.env.RESEND_FROM || process.env.EMAIL_FROM || "").trim().replace(/^["']|["']$/g, "");
+  const defaultResendFrom = "Road Development Authority <onboarding@resend.dev>";
+  const fromAddress = configuredFrom || defaultResendFrom;
+
+  const isResendDevSender = provider === "resend" && fromAddress.toLowerCase().includes("resend.dev");
+  const resendAccountEmail = (
+    process.env.RESEND_TEST_RECIPIENT ||
+    process.env.RESEND_ACCOUNT_EMAIL ||
+    process.env.SMTP_USER ||
+    "edutrack0310@gmail.com"
+  ).trim();
+  const actualRecipient = isResendDevSender ? resendAccountEmail : to.trim();
+  const isRoutedToTestAccount = isResendDevSender && actualRecipient.toLowerCase() !== to.trim().toLowerCase();
+
+  const subject = isRoutedToTestAccount
+    ? `RDA Verification Code: ${code} [Test Mode - For: ${to.trim()}]`
+    : `RDA Portal — One-Time Verification Code: ${code}`;
+
+  const text = [
+    "Road Development Authority (RDA) - Sri Lanka",
+    "Inclusive Connectivity and Development Project (ICDP)",
+    "",
+    "ONE-TIME VERIFICATION CODE",
+    "-------------------------------------------------------",
+    `Your 6-digit verification code is: ${code}`,
+    "",
+    `This code expires in ${expiresMinutes} minutes and can only be used once.`,
+    "",
+    "SECURITY NOTICE:",
+    "Someone requested to view or resume your registration form using 'Find My Registration'.",
+    "If this was you, enter this code on the verification screen.",
+    "If you did NOT request this, you can safely ignore this email and do NOT share this code with anyone.",
+  ].join("\n");
+
+  const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /></head>
+<body style="font-family: 'Segoe UI', Arial, sans-serif; background:#f8fafc; margin:0; padding:24px; color:#0f172a;">
+  <div style="max-width:540px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; overflow:hidden; box-shadow:0 4px 12px rgba(15,23,42,0.06);">
+    <div style="background:#0b1f3a; padding:22px 24px; border-bottom:4px solid #f59e0b; color:#ffffff;">
+      <div style="font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:#fcd34d; font-weight:700;">Road Development Authority &bull; Sri Lanka</div>
+      <div style="font-size:18px; font-weight:800; margin-top:4px;">Registration Access Verification</div>
+    </div>
+    <div style="padding:26px 24px;">
+      <p style="margin:0 0 14px; font-size:14px; line-height:1.6; color:#334155;">
+        A request was made to view or resume a registration record via <strong>Find My Registration</strong>. Use the one-time verification code below to confirm you are the authorized registrant:
+      </p>
+      <div style="background:#f1f5f9; border:2px dashed #94a3b8; border-radius:10px; padding:18px; text-align:center; margin:18px 0;">
+        <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#475569; font-weight:700; margin-bottom:6px;">One-Time Verification Code</div>
+        <div style="font-size:32px; font-weight:800; letter-spacing:8px; color:#0b1f3a; font-family:monospace;">${escapeHtml(code)}</div>
+        <div style="font-size:12px; color:#64748b; margin-top:6px;">Valid for ${expiresMinutes} minutes &bull; Single-use only</div>
+      </div>
+      <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:12px 14px; font-size:12px; color:#92400e; line-height:1.5;">
+        <strong>Security Warning:</strong> Never share this verification code with anyone. If you did not request access to your registration, you may safely ignore this email.
+      </div>
+    </div>
+    <div style="background:#f8fafc; padding:14px 24px; border-top:1px solid #e2e8f0; font-size:11px; color:#64748b; text-align:center;">
+      Road Development Authority &bull; Inclusive Connectivity and Development Project (ICDP)
+    </div>
+  </div>
+</body>
+</html>`.trim();
+
+  if (provider === "simulated") {
+    console.log(`[EmailService - Simulated OTP] Verification code for ${to}: ${code}`);
+  }
+
+  return await dispatchEmailMessage({
+    provider,
+    to,
+    actualRecipient,
+    fromAddress,
+    subject,
+    text,
+    html,
+  });
 }

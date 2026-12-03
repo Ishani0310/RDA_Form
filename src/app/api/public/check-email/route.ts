@@ -83,10 +83,9 @@ export async function GET(request: NextRequest) {
     const existingSubmission = await Submission.findOne(query).select("submissionReference businessName").lean();
 
     if (existingSubmission) {
-      const ref = (existingSubmission as any).submissionReference || "existing record";
       return NextResponse.json({
         available: false,
-        message: `This email address "${email}" has already been used for an official submission (${ref}). Each organization may only submit once per email address.`,
+        message: `This email address "${email}" has already been used for an official submission. Each organization may only submit once per email address. Use "Find My Registration" with Email OTP to view it.`,
       });
     }
 

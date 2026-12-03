@@ -1,19 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { getCurrentOfficerSession } from "@/lib/auth";
+import { getVerifiedCustomerSubmissionIds } from "@/lib/customer-lookup-auth";
 import {
   saveOrUpdateDraft,
   getDraftByToken,
-  isValidTokenFormat,
 } from "@/lib/draft-service";
 
 /**
  * GET /api/public/draft
- * Retrieve an existing draft session securely using the high-entropy resume token.
- * 
- * Token delivery options:
- * - Header: X-Resume-Token: <token>
- * - Query parameter: ?token=<token>
+ * Retrieve an existing draft session securely using the high-entropy resume token,
+ * an authenticated RDA officer session, or an OTP-verified customer session.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -31,9 +28,10 @@ export async function GET(request: NextRequest) {
     const tokenFromHeader = request.headers.get("x-resume-token") || "";
     const tokenFromQuery = searchParams.get("token") || "";
     const refFromQuery = searchParams.get("ref") || searchParams.get("reference") || "";
-    const adminParam = searchParams.get("admin") === "true" || searchParams.get("mode") === "admin";
+    // NEVER trust client-supplied ?admin=true without a verified officer session cookie!
     const session = await getCurrentOfficerSession();
-    const isAdmin = Boolean(adminParam || session);
+    const isAdmin = Boolean(session);
+    const verifiedSubmissionIds = isAdmin ? [] : await getVerifiedCustomerSubmissionIds();
     const identifier = (refFromQuery || tokenFromHeader || tokenFromQuery).trim();
 
     if (!identifier) {
@@ -43,7 +41,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const draft = await getDraftByToken(identifier, isAdmin);
+    const draft = await getDraftByToken(identifier, {
+      isAdmin,
+      verifiedSubmissionIds,
+    });
 
     return NextResponse.json({
       success: true,
@@ -51,7 +52,14 @@ export async function GET(request: NextRequest) {
       data: draft,
     });
   } catch (error: unknown) {
+    const code = (error as { code?: string })?.code;
     const message = error instanceof Error ? error.message : "Failed to retrieve draft session.";
+    if (code === "OTP_VERIFICATION_REQUIRED") {
+      return NextResponse.json(
+        { success: false, requiresOtpVerification: true, message },
+        { status: 403 }
+      );
+    }
     return NextResponse.json({ success: false, message }, { status: 404 });
   }
 }

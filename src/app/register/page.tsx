@@ -386,6 +386,7 @@ function RegisterForm() {
 
   // Read-only inspection & edit permission request state
   const [isReadOnly, setIsReadOnly] = useState<boolean>(false);
+  const [isAdminVerifiedSession, setIsAdminVerifiedSession] = useState<boolean>(false);
   const [submissionStatus, setSubmissionStatus] = useState<string>("Draft");
   const [isEditRequested, setIsEditRequested] = useState<boolean>(false);
   const [editRequestReason, setEditRequestReason] = useState<string>("");
@@ -395,6 +396,17 @@ function RegisterForm() {
   const [isSubmittingEditRequest, setIsSubmittingEditRequest] = useState<boolean>(false);
   const [copiedRef, setCopiedRef] = useState<boolean>(false);
   const [copiedRefToken, setCopiedRefToken] = useState<string | null>(null);
+
+  // Email OTP Verification state for "Find My Registration"
+  const [showOtpModal, setShowOtpModal] = useState<boolean>(false);
+  const [otpChallengeId, setOtpChallengeId] = useState<string>("");
+  const [otpMaskedEmail, setOtpMaskedEmail] = useState<string>("");
+  const [otpCodeInput, setOtpCodeInput] = useState<string>("");
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [otpInfo, setOtpInfo] = useState<string | null>(null);
+  const [isSendingOtp, setIsSendingOtp] = useState<boolean>(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState<boolean>(false);
+  const [pendingLookupQuery, setPendingLookupQuery] = useState<string>("");
 
   // Field-level validation state & Declaration consent
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -1130,158 +1142,268 @@ function RegisterForm() {
     );
   };
 
+  const applyRestoredDraft = (draft: any, fallbackIdentifier: string, silent = false) => {
+    const q = draft.questionnaireData || {};
+    const c = draft.contractor || {};
+
+    const rawFinancials = q.financialStatements || createEmptyFiveYearStatements();
+    const restoredFinancials = { ...rawFinancials };
+    for (const yrKey of FINANCIAL_YEARS) {
+      const yr = { ...(restoredFinancials[yrKey] || createEmptyFinancialIndicators()) };
+      const calcEquity = calculateTotalEquity(yr.totalAssets, yr.totalLiabilities);
+      const calcWorkingCap = calculateWorkingCapital(yr.currentAssets, yr.currentLiabilities);
+      yr.totalEquity = calcEquity !== null ? calcEquity : yr.totalEquity;
+      yr.workingCapital = calcWorkingCap !== null ? calcWorkingCap : yr.workingCapital;
+      restoredFinancials[yrKey] = yr;
+    }
+
+    const restoredData: OfficialQuestionnaireData = {
+      organizationName: q.organizationName || c.businessName || "",
+      contactNumber: q.contactNumber || c.contactOfficer?.phone || "",
+      email: q.email || c.contactOfficer?.email || "",
+      willParticipate: q.willParticipate || "",
+      participantCategory: q.participantCategory || "",
+      participant1: q.participant1 || {
+        fullName: c.contactOfficer?.name || "",
+        mobileNumber: c.contactOfficer?.phone || "",
+        email: c.contactOfficer?.email || "",
+        designation: c.contactOfficer?.designation || "",
+      },
+      participant2: q.participant2 || { fullName: "", mobileNumber: "", email: "", designation: "" },
+      supplierDetails: q.supplierDetails || createEmptySupplierDetails(),
+      ictadRegistrationNumber: q.ictadRegistrationNumber || c.registrationNumber || "",
+      areasOfSpecialty: Array.isArray(q.areasOfSpecialty) ? q.areasOfSpecialty : [],
+      specialtyOther: q.specialtyOther || "",
+      specialtyGrades: q.specialtyGrades || {},
+      specialtyGradesOther: q.specialtyGradesOther || {},
+      cidaGrade: q.cidaGrade || c.cidaGrade || "",
+      cidaGradeOther: q.cidaGradeOther || "",
+      financialStatements: restoredFinancials,
+      loanCommitments: q.loanCommitments || { twoYearRepaymentsDue2026To2028: null },
+      hasOngoingContracts: q.hasOngoingContracts || "",
+      totalOutstandingValueLkrMillion: q.totalOutstandingValueLkrMillion ?? null,
+      ongoingContracts:
+        Array.isArray(q.ongoingContracts) && q.ongoingContracts.length > 0
+          ? q.ongoingContracts
+          : createEmptyOngoingWorks(),
+      generalExperience: q.generalExperience || "",
+      hasRdaOrIcdpExperience: q.hasRdaOrIcdpExperience || "",
+      rdaIcdpExperienceType: q.rdaIcdpExperienceType || "",
+      rdaIcdpProjectDetails: q.rdaIcdpProjectDetails || "",
+      peakProductionRates: {
+        asp: q.peakProductionRates?.asp !== undefined && q.peakProductionRates?.asp !== null ? Number(q.peakProductionRates.asp) : null,
+        concrete: q.peakProductionRates?.concrete !== undefined && q.peakProductionRates?.concrete !== null ? Number(q.peakProductionRates.concrete) : null,
+        abc: q.peakProductionRates?.abc !== undefined && q.peakProductionRates?.abc !== null ? Number(q.peakProductionRates.abc) : null,
+      },
+      similarWorks:
+        Array.isArray(q.similarWorks) && q.similarWorks.length > 0
+          ? q.similarWorks
+          : createEmptySimilarWorks(),
+      historicalLitigationRecords:
+        Array.isArray(q.historicalLitigationRecords) && q.historicalLitigationRecords.length > 0
+          ? q.historicalLitigationRecords
+          : q.historicalLitigationType
+          ? [
+              {
+                litigationType: q.historicalLitigationType,
+                contractIdentification: q.historicalContractIdentification || "",
+                employerName: q.historicalEmployerName || "",
+                reason: q.historicalReason || "",
+                matterDispute: q.historicalMatterDispute || "",
+              },
+            ]
+          : [createEmptyHistoricalLitigationRecord()],
+      historicalLitigationType: q.historicalLitigationType || "",
+      historicalContractIdentification: q.historicalContractIdentification || "",
+      historicalEmployerName: q.historicalEmployerName || "",
+      historicalReason: q.historicalReason || "",
+      historicalMatterDispute: q.historicalMatterDispute || "",
+      mattersForDiscussion: q.mattersForDiscussion || "",
+      mattersForDiscussionList:
+        Array.isArray(q.mattersForDiscussionList) && q.mattersForDiscussionList.length > 0
+          ? q.mattersForDiscussionList
+          : q.mattersForDiscussion
+            ? q.mattersForDiscussion
+              .split(/\r?\n/)
+              .map((s: string) => s.replace(/^\d+[\.\)]\s*/, "").trim())
+              .filter(Boolean)
+            : [""],
+    };
+
+    isInitialLoadRef.current = true;
+    lastSavedJsonRef.current = JSON.stringify(restoredData);
+    setFormData(restoredData);
+    setSpecialtyOtherList(parseOtherSpecialties(restoredData.specialtyOther));
+    setSupplierMaterialsOtherList(parseOtherSpecialties(restoredData.supplierDetails?.materialsOther));
+    setCidaGradeOtherList(parseOtherSpecialties(restoredData.cidaGradeOther));
+
+    // Only honor admin edit mode when verified server-side via officer session
+    const adminVerified = Boolean(draft.isAdminVerified);
+    setIsAdminVerifiedSession(adminVerified);
+    const isReadOnlyMode = adminVerified ? false : Boolean(draft.isReadOnly);
+    setIsReadOnly(isReadOnlyMode);
+    setIsEditRequested(Boolean(draft.editRequested));
+    setEditRequestReason(draft.editRequestReason || "");
+    setEditRequestedAt(draft.editRequestedAt || "");
+    setSubmissionStatus(draft.status || (isReadOnlyMode ? "Submitted" : "Draft"));
+
+    const ref = draft.submissionReference || draft.reference || "";
+    const effectiveToken = draft.resumeToken || ref || fallbackIdentifier;
+    currentDraftTokenRef.current = effectiveToken;
+    setCurrentDraftToken(effectiveToken);
+
+    currentReferenceRef.current = ref;
+    setCurrentReference(ref);
+    setShowRecoveryPrompt(false);
+    setShowRefInput(false);
+    setAutoSaveStatus(isReadOnlyMode ? "idle" : "saved");
+    setLastSavedTime(new Date(draft.updatedAt || draft.createdAt || Date.now()));
+
+    if (draft.resumeToken) {
+      saveBrowserDraft({
+        token: draft.resumeToken,
+        reference: ref,
+        organizationName: restoredData.organizationName,
+        category: restoredData.participantCategory,
+        status: isReadOnlyMode ? (draft.status || "Submitted") : "Draft",
+        lastSavedAt: new Date().toISOString(),
+      });
+    }
+
+    if (!silent) {
+      if (isReadOnlyMode) {
+        if (draft.editRequested) {
+          setFormAlert({
+            type: "info",
+            message: `Viewing official registration (${ref || "Submitted Filing"}). Your edit permission request is currently pending RDA Administrator review.`,
+          });
+        } else {
+          setFormAlert({
+            type: "info",
+            message: `Viewing official registration (${ref || "Submitted Filing"}). This form is in Read-Only mode. To request changes, click "Request Edit Permission".`,
+          });
+        }
+      } else {
+        setFormAlert({
+          type: "success",
+          message: `Previous registration draft restored successfully (${ref || "Draft Reference Active"}). All entered details have been recovered.`,
+        });
+      }
+    }
+  };
+
+  const initiateLookupOtp = async (query: string) => {
+    const cleanQuery = query.trim();
+    if (!cleanQuery) return;
+    setIsSendingOtp(true);
+    setOtpError(null);
+    setOtpInfo(null);
+    setPendingLookupQuery(cleanQuery);
+
+    try {
+      const res = await fetch("/api/public/lookup-otp/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: cleanQuery }),
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        if (data.bypassOtp || data.alreadyVerified) {
+          await loadDraft(data.submissionReference || cleanQuery, false);
+          return;
+        }
+        setOtpChallengeId(data.challengeId);
+        setOtpMaskedEmail(data.maskedEmail || "your registered email");
+        setOtpCodeInput("");
+        setOtpInfo(`A 6-digit verification code has been sent to ${data.maskedEmail}.`);
+        setShowOtpModal(true);
+      } else {
+        setFormAlert({
+          type: "error",
+          message: data.message || "Registration record not found or could not initiate verification.",
+        });
+      }
+    } catch {
+      setFormAlert({
+        type: "error",
+        message: "Network error requesting verification code. Please check your internet connection.",
+      });
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  const handleVerifyLookupOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleanCode = otpCodeInput.replace(/\s+/g, "").trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setOtpError("Please enter the 6-digit numeric code sent to your registered email.");
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    setOtpError(null);
+    try {
+      const res = await fetch("/api/public/lookup-otp/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          challengeId: otpChallengeId,
+          code: cleanCode,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success && data.draft) {
+        setShowOtpModal(false);
+        setOtpCodeInput("");
+        setOtpError(null);
+        setOtpInfo(null);
+        applyRestoredDraft(data.draft, pendingLookupQuery || data.draft.submissionReference || "", false);
+      } else {
+        setOtpError(data.message || "Invalid or expired verification code.");
+      }
+    } catch {
+      setOtpError("Network error verifying code. Please try again.");
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleLockProtectedView = async () => {
+    try {
+      await fetch("/api/public/lookup-otp/verify", { method: "DELETE" });
+    } catch {
+      // ignore
+    }
+    handleStartNewRegistration();
+    setIsReadOnly(false);
+    setIsAdminVerifiedSession(false);
+    setSubmissionStatus("Draft");
+    setFormAlert({
+      type: "info",
+      message: "Protected registration view has been locked and cleared from screen.",
+    });
+  };
+
   const loadDraft = async (tokenOrRef: string, silent = false) => {
     const clean = tokenOrRef.trim();
     if (!clean) return;
     setLoading(true);
     setFormAlert(null);
     try {
-      const adminQuery = isAdminParam ? "&admin=true" : "";
-      const res = await fetch(`/api/public/draft?token=${encodeURIComponent(clean)}${adminQuery}`);
+      const res = await fetch(`/api/public/draft?token=${encodeURIComponent(clean)}`);
       const data = await res.json();
       if (res.ok && data.success && data.draft) {
-        const q = data.draft.questionnaireData || {};
-        const c = data.draft.contractor || {};
-
-        const rawFinancials = q.financialStatements || createEmptyFiveYearStatements();
-        const restoredFinancials = { ...rawFinancials };
-        for (const yrKey of FINANCIAL_YEARS) {
-          const yr = { ...(restoredFinancials[yrKey] || createEmptyFinancialIndicators()) };
-          const calcEquity = calculateTotalEquity(yr.totalAssets, yr.totalLiabilities);
-          const calcWorkingCap = calculateWorkingCapital(yr.currentAssets, yr.currentLiabilities);
-          yr.totalEquity = calcEquity !== null ? calcEquity : yr.totalEquity;
-          yr.workingCapital = calcWorkingCap !== null ? calcWorkingCap : yr.workingCapital;
-          restoredFinancials[yrKey] = yr;
-        }
-
-        const restoredData: OfficialQuestionnaireData = {
-          organizationName: q.organizationName || c.businessName || "",
-          contactNumber: q.contactNumber || c.contactOfficer?.phone || "",
-          email: q.email || c.contactOfficer?.email || "",
-          willParticipate: q.willParticipate || "",
-          participantCategory: q.participantCategory || "",
-          participant1: q.participant1 || {
-            fullName: c.contactOfficer?.name || "",
-            mobileNumber: c.contactOfficer?.phone || "",
-            email: c.contactOfficer?.email || "",
-            designation: c.contactOfficer?.designation || "",
-          },
-          participant2: q.participant2 || { fullName: "", mobileNumber: "", email: "", designation: "" },
-          supplierDetails: q.supplierDetails || createEmptySupplierDetails(),
-          ictadRegistrationNumber: q.ictadRegistrationNumber || c.registrationNumber || "",
-          areasOfSpecialty: Array.isArray(q.areasOfSpecialty) ? q.areasOfSpecialty : [],
-          specialtyOther: q.specialtyOther || "",
-          specialtyGrades: q.specialtyGrades || {},
-          specialtyGradesOther: q.specialtyGradesOther || {},
-          cidaGrade: q.cidaGrade || c.cidaGrade || "",
-          cidaGradeOther: q.cidaGradeOther || "",
-          financialStatements: restoredFinancials,
-          loanCommitments: q.loanCommitments || { twoYearRepaymentsDue2026To2028: null },
-          hasOngoingContracts: q.hasOngoingContracts || "",
-          totalOutstandingValueLkrMillion: q.totalOutstandingValueLkrMillion ?? null,
-          ongoingContracts:
-            Array.isArray(q.ongoingContracts) && q.ongoingContracts.length > 0
-              ? q.ongoingContracts
-              : createEmptyOngoingWorks(),
-          generalExperience: q.generalExperience || "",
-          hasRdaOrIcdpExperience: q.hasRdaOrIcdpExperience || "",
-          rdaIcdpExperienceType: q.rdaIcdpExperienceType || "",
-          rdaIcdpProjectDetails: q.rdaIcdpProjectDetails || "",
-          peakProductionRates: {
-            asp: q.peakProductionRates?.asp !== undefined && q.peakProductionRates?.asp !== null ? Number(q.peakProductionRates.asp) : null,
-            concrete: q.peakProductionRates?.concrete !== undefined && q.peakProductionRates?.concrete !== null ? Number(q.peakProductionRates.concrete) : null,
-            abc: q.peakProductionRates?.abc !== undefined && q.peakProductionRates?.abc !== null ? Number(q.peakProductionRates.abc) : null,
-          },
-          similarWorks:
-            Array.isArray(q.similarWorks) && q.similarWorks.length > 0
-              ? q.similarWorks
-              : createEmptySimilarWorks(),
-          historicalLitigationRecords:
-            Array.isArray(q.historicalLitigationRecords) && q.historicalLitigationRecords.length > 0
-              ? q.historicalLitigationRecords
-              : q.historicalLitigationType
-              ? [
-                  {
-                    litigationType: q.historicalLitigationType,
-                    contractIdentification: q.historicalContractIdentification || "",
-                    employerName: q.historicalEmployerName || "",
-                    reason: q.historicalReason || "",
-                    matterDispute: q.historicalMatterDispute || "",
-                  },
-                ]
-              : [createEmptyHistoricalLitigationRecord()],
-          historicalLitigationType: q.historicalLitigationType || "",
-          historicalContractIdentification: q.historicalContractIdentification || "",
-          historicalEmployerName: q.historicalEmployerName || "",
-          historicalReason: q.historicalReason || "",
-          historicalMatterDispute: q.historicalMatterDispute || "",
-          mattersForDiscussion: q.mattersForDiscussion || "",
-          mattersForDiscussionList:
-            Array.isArray(q.mattersForDiscussionList) && q.mattersForDiscussionList.length > 0
-              ? q.mattersForDiscussionList
-              : q.mattersForDiscussion
-                ? q.mattersForDiscussion
-                  .split(/\r?\n/)
-                  .map((s: string) => s.replace(/^\d+[\.\)]\s*/, "").trim())
-                  .filter(Boolean)
-                : [""],
-        };
-
-        isInitialLoadRef.current = true;
-        lastSavedJsonRef.current = JSON.stringify(restoredData);
-        setFormData(restoredData);
-        setSpecialtyOtherList(parseOtherSpecialties(restoredData.specialtyOther));
-        setSupplierMaterialsOtherList(parseOtherSpecialties(restoredData.supplierDetails?.materialsOther));
-        setCidaGradeOtherList(parseOtherSpecialties(restoredData.cidaGradeOther));
-        const isReadOnlyMode = isAdminParam ? false : Boolean(data.draft.isReadOnly);
-        setIsReadOnly(isReadOnlyMode);
-        setIsEditRequested(Boolean(data.draft.editRequested));
-        setEditRequestReason(data.draft.editRequestReason || "");
-        setEditRequestedAt(data.draft.editRequestedAt || "");
-        setSubmissionStatus(data.draft.status || (isReadOnlyMode ? "Submitted" : "Draft"));
-
-        const effectiveToken = data.draft.resumeToken || clean;
-        currentDraftTokenRef.current = effectiveToken;
-        setCurrentDraftToken(effectiveToken);
-
-        const ref = data.draft.submissionReference || data.draft.reference || "";
-        currentReferenceRef.current = ref;
-        setCurrentReference(ref);
-        setShowRecoveryPrompt(false);
-        setShowRefInput(false);
-        setAutoSaveStatus(isReadOnlyMode ? "idle" : "saved");
-        setLastSavedTime(new Date(data.draft.updatedAt || data.draft.createdAt || Date.now()));
-
-        // Keep local browser cache synced with active draft and reference
-        saveBrowserDraft({
-          token: effectiveToken,
-          reference: ref,
-          organizationName: restoredData.organizationName,
-          category: restoredData.participantCategory,
-          status: isReadOnlyMode ? (data.draft.status || "Submitted") : "Draft",
-          lastSavedAt: new Date().toISOString(),
-        });
-
-        if (!silent) {
-          if (isReadOnlyMode) {
-            if (data.draft.editRequested) {
-              setFormAlert({
-                type: "info",
-                message: `Viewing official registration (${ref || "Submitted Filing"}). Your edit permission request is currently pending RDA Administrator review.`,
-              });
-            } else {
-              setFormAlert({
-                type: "info",
-                message: `Viewing official registration (${ref || "Submitted Filing"}). This form is in Read-Only mode. To request changes, click "Request Edit Permission".`,
-              });
-            }
-          } else {
-            setFormAlert({
-              type: "success",
-              message: `Previous registration draft restored successfully (${ref || "Draft Reference Active"}). All entered details have been recovered.`,
-            });
-          }
-        }
+        applyRestoredDraft(data.draft, clean, silent);
+      } else if (res.status === 403 && data.requiresOtpVerification) {
+        // Trigger Email OTP verification before revealing any registration details
+        setLoading(false);
+        setTimeout(() => {
+          isInitialLoadRef.current = false;
+        }, 300);
+        await initiateLookupOtp(clean);
+        return;
       } else {
         setFormAlert({
           type: "error",
@@ -1346,7 +1468,7 @@ function RegisterForm() {
   };
 
   const performDraftSave = async (isAutoSave = false): Promise<boolean> => {
-    if (isReadOnly && !isAdminParam) {
+    if (isReadOnly && !isAdminVerifiedSession) {
       if (!isAutoSave) {
         setFormAlert({
           type: "error",
@@ -1459,7 +1581,7 @@ function RegisterForm() {
         setLastSavedTime(new Date());
 
         // In Administrator Edit Mode, immediately synchronize updates directly to official submission
-        if (isAdminParam) {
+        if (isAdminVerifiedSession) {
           const effectiveRef = assignedRef || currentReferenceRef.current || currentReference || refFromUrl;
           if (effectiveRef) {
             await fetch("/api/submissions", {
@@ -1489,7 +1611,7 @@ function RegisterForm() {
         if (!isAutoSave) {
           setFormAlert({
             type: "success",
-            message: isAdminParam
+            message: isAdminVerifiedSession
               ? `Changes saved to official registry successfully! Reference: ${assignedRef || currentReference || "Updated"}.`
               : `Draft successfully saved! Permanent Reference: ${assignedRef || "Assigned"}. You can close this browser anytime and continue when you return.`,
           });
@@ -2592,7 +2714,7 @@ function RegisterForm() {
   return (
     <div className={`w-full ${isEmbedParam ? "max-w-5xl mx-auto py-4 px-3 sm:px-6" : "max-w-4xl mx-auto my-4 sm:my-8 lg:my-12 px-3 sm:px-4 lg:px-6"} space-y-4 sm:space-y-6 min-w-0`}>
       {/* Administrator Edit Mode Top Action Bar */}
-      {isAdminParam && (
+      {isAdminVerifiedSession && (
         <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg border border-blue-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fadeIn">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-amber-400 text-blue-950 flex items-center justify-center font-bold shrink-0 shadow-xs">
@@ -2973,8 +3095,8 @@ function RegisterForm() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => loadDraft(d.token || d.reference)}
-                      disabled={loading}
+                      onClick={() => loadDraft(isSubmitted ? (d.reference || d.token) : (d.token || d.reference))}
+                      disabled={loading || isSendingOtp}
                       className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-bold text-xs shadow-sm transition-all ${
                         isSubmitted
                           ? "bg-emerald-700 hover:bg-emerald-800 text-white"
@@ -3054,15 +3176,15 @@ function RegisterForm() {
               </div>
               <button
                 type="submit"
-                disabled={loading || !inputRefToResume.trim()}
+                disabled={loading || isSendingOtp || !inputRefToResume.trim()}
                 className="sm:w-auto px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-lg transition-all disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
-                {loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                <span>Find My Form</span>
+                {loading || isSendingOtp ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                <span>{isSendingOtp ? "Sending OTP..." : "Find My Form"}</span>
               </button>
             </form>
             <p className="text-[10px] text-blue-800/70 leading-relaxed">
-              You can search by your <strong>Reference Number</strong> (e.g. RDA-ICDP-2026-00032), <strong>Email Address</strong>, or <strong>ICTAD Registration Number</strong>.
+              Search by <strong>Reference Number</strong> (e.g. RDA-ICDP-2026-00032), <strong>Email Address</strong>, or <strong>ICTAD Registration Number</strong>. For your privacy, a 6-digit verification code will be sent to the registered email.
             </p>
           </div>
 
@@ -3161,15 +3283,15 @@ function RegisterForm() {
                 />
                 <button
                   type="submit"
-                  disabled={loading || !inputRefToResume.trim()}
+                  disabled={loading || isSendingOtp || !inputRefToResume.trim()}
                   className="w-full px-4 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-lg transition-all disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
                 >
-                  {loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                  <span>Find My Form</span>
+                  {loading || isSendingOtp ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                  <span>{isSendingOtp ? "Sending Verification Code..." : "Find My Form"}</span>
                 </button>
               </form>
               <p className="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
-                e.g. <strong className="text-slate-500">RDA-ICDP-2026-00032</strong>, <strong className="text-slate-500">info@company.lk</strong>, or <strong className="text-slate-500">DFI-123456</strong>
+                e.g. <strong className="text-slate-500">RDA-ICDP-2026-00032</strong>, <strong className="text-slate-500">info@company.lk</strong>, or <strong className="text-slate-500">DFI-123456</strong> &bull; Secured with Email OTP verification
               </p>
             </div>
           </div>
@@ -3236,6 +3358,18 @@ function RegisterForm() {
                 <Download className="w-3.5 h-3.5 text-emerald-700" />
                 <span>Download Form (PDF)</span>
               </button>
+
+              {isReadOnly && !isAdminVerifiedSession && (
+                <button
+                  type="button"
+                  onClick={handleLockProtectedView}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold text-xs shadow-sm transition-all"
+                  title="Lock and clear this registration view from the screen"
+                >
+                  <Lock className="w-3.5 h-3.5 text-slate-600" />
+                  <span>Lock View</span>
+                </button>
+              )}
 
               {/* If read-only and no request yet, show Request Edit Permission button */}
               {isReadOnly && !isEditRequested && (
@@ -6530,7 +6664,7 @@ function RegisterForm() {
 
                   {/* ACTION BAR */}
                   <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
-                    {isAdminParam ? (
+                    {isAdminVerifiedSession ? (
                       <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-900 border border-blue-700 w-full shadow-md text-white">
                         <div className="flex items-center gap-2.5">
                           <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0" />
@@ -7446,6 +7580,131 @@ function RegisterForm() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* CUSTOMER LOOKUP EMAIL OTP VERIFICATION MODAL                               */}
+      {/* ========================================================================= */}
+      {showOtpModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-fadeIn">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-900 text-white flex items-center justify-center shadow-xs">
+                  <ShieldCheck className="w-5 h-5 text-amber-300" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    Verify Your Identity
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Protected registration access
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowOtpModal(false);
+                  setOtpCodeInput("");
+                  setOtpError(null);
+                  setOtpInfo(null);
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                aria-label="Close verification modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-start gap-2.5 leading-relaxed">
+              <Mail className="w-4 h-4 text-blue-800 shrink-0 mt-0.5" />
+              <div>
+                To protect organization privacy, a <strong>6-digit one-time verification code</strong> was sent to{" "}
+                <strong className="font-mono break-all">{otpMaskedEmail}</strong>. Enter the code below to view your registration.
+              </div>
+            </div>
+
+            {otpInfo && !otpError && (
+              <p className="text-[11px] text-emerald-700 font-semibold">{otpInfo}</p>
+            )}
+
+            {otpError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                <span>{otpError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleVerifyLookupOtp} className="space-y-3">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  6-Digit Verification Code *
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  autoFocus
+                  value={otpCodeInput}
+                  onChange={(e) => {
+                    setOtpCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6));
+                    if (otpError) setOtpError(null);
+                  }}
+                  placeholder="Enter 6-digit code"
+                  className="w-full p-3 rounded-xl border-2 border-blue-300 bg-slate-50 text-center text-lg font-mono font-extrabold tracking-[0.4em] text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-900 focus:bg-white"
+                />
+                <p className="text-[11px] text-slate-400">
+                  Valid for 10 minutes. Check your Spam/Junk folder if you do not see the email.
+                </p>
+              </div>
+
+              <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={isSendingOtp || isVerifyingOtp || !pendingLookupQuery}
+                  onClick={() => initiateLookupOtp(pendingLookupQuery)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSendingOtp ? "animate-spin" : ""}`} />
+                  <span>{isSendingOtp ? "Sending..." : "Resend Code"}</span>
+                </button>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowOtpModal(false);
+                      setOtpCodeInput("");
+                      setOtpError(null);
+                    }}
+                    className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isVerifyingOtp || otpCodeInput.length !== 6}
+                    className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs shadow-md transition-all disabled:opacity-50"
+                  >
+                    {isVerifyingOtp ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Verifying...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Verify &amp; Open Form</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

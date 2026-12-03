@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
+import { getCurrentOfficerSession } from "@/lib/auth";
+import { getVerifiedCustomerSubmissionIds } from "@/lib/customer-lookup-auth";
 import { requestEditPermission } from "@/lib/draft-service";
 
 /**
  * POST /api/public/request-edit
- * Allows a contractor whose form was submitted to request edit permission from the RDA Administrator.
+ * Allows an authenticated admin, OTP-verified registrant, or active draft holder to request edit permission.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -29,10 +31,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await requestEditPermission(reference, reason);
+    const session = await getCurrentOfficerSession();
+    const verifiedSubmissionIds = session ? [] : await getVerifiedCustomerSubmissionIds();
+
+    const result = await requestEditPermission(reference, reason, {
+      isAdmin: Boolean(session),
+      verifiedSubmissionIds,
+    });
     return NextResponse.json(result);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to process edit request.";
-    return NextResponse.json({ success: false, message }, { status: 400 });
+    const status = message.toLowerCase().includes("verification required") ? 403 : 400;
+    return NextResponse.json({ success: false, message }, { status });
   }
 }

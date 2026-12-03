@@ -11,12 +11,18 @@ import { sendRegistrationConfirmationEmail } from "@/lib/email-service";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Submission } from "@/models/Submission";
 import { DraftToken } from "@/models/DraftToken";
+import { getCurrentOfficerSession } from "@/lib/auth";
+import {
+  getVerifiedCustomerSubmissionIds,
+  maskEmailAddress,
+} from "@/lib/customer-lookup-auth";
 
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/public/submit?reference=RDA-ICDP-2026-XXXXX
  * Checks the real-time status of email delivery and filing confirmation.
+ * Masks recipient email address for unauthenticated public queries.
  */
 export async function GET(request: NextRequest) {
   try {
@@ -41,16 +47,20 @@ export async function GET(request: NextRequest) {
     }
 
     const qData = (submission.questionnaireData as Record<string, any>) || {};
+    const session = await getCurrentOfficerSession();
+    const verifiedIds = session ? [] : await getVerifiedCustomerSubmissionIds();
+    const canViewDetails = Boolean(session || verifiedIds.includes(submission._id.toString()));
+    const rawEmail = typeof qData._emailSentTo === "string" ? qData._emailSentTo : null;
 
     return NextResponse.json({
       success: true,
       reference: submission.submissionReference,
       status: submission.status,
       emailStatus: qData._emailStatus || "pending",
-      emailSentTo: qData._emailSentTo || null,
+      emailSentTo: rawEmail ? (canViewDetails ? rawEmail : maskEmailAddress(rawEmail)) : null,
       emailProvider: qData._emailProvider || null,
-      emailMessageId: qData._emailMessageId || null,
-      emailError: qData._emailError || null,
+      emailMessageId: canViewDetails ? (qData._emailMessageId || null) : null,
+      emailError: canViewDetails ? (qData._emailError || null) : null,
       emailDispatchedAt: qData._emailDispatchedAt || null,
     });
   } catch (error: unknown) {
@@ -169,17 +179,24 @@ export async function POST(request: NextRequest) {
         const foundDraft = await Submission.findOne(draftQuery).sort({ updatedAt: -1, createdAt: -1 });
 
         if (foundDraft) {
-          // Check for active token or create an immediate token to promote this exact draft
-          const foundTokenDoc = await DraftToken.findOne({
-            submission: foundDraft._id,
-            isRevoked: false,
-          }).sort({ createdAt: -1 });
+          const officerSession = await getCurrentOfficerSession();
+          const verifiedIds = officerSession ? [] : await getVerifiedCustomerSubmissionIds();
+          const isAuthorizedForFoundDraft = Boolean(
+            officerSession || verifiedIds.includes(foundDraft._id.toString())
+          );
 
-          if (foundTokenDoc) {
-            const raw = generateResumeToken();
-            foundTokenDoc.tokenHash = hashResumeToken(raw);
-            await foundTokenDoc.save();
-            token = raw;
+          if (isAuthorizedForFoundDraft) {
+            const foundTokenDoc = await DraftToken.findOne({
+              submission: foundDraft._id,
+              isRevoked: false,
+            }).sort({ createdAt: -1 });
+
+            if (foundTokenDoc) {
+              const raw = generateResumeToken();
+              foundTokenDoc.tokenHash = hashResumeToken(raw);
+              await foundTokenDoc.save();
+              token = raw;
+            }
           }
         }
       }

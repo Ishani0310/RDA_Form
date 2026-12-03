@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
     if (existingSubmission) {
       return NextResponse.json({
         available: false,
-        message: `ICTAD registration number "${regNumber}" has already been submitted under reference ${(existingSubmission as any).submissionReference}. Please enter a unique registration number.`,
+        message: `ICTAD registration number "${regNumber}" has already been used in a submitted registration. Please enter a unique registration number or use "Find My Registration" with Email OTP to view your existing submission.`,
       });
     }
 
