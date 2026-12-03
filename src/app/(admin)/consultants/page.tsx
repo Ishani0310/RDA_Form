@@ -28,6 +28,8 @@ import {
   Plus,
   Download,
   FileDown,
+  Pencil,
+  ArrowLeft,
 } from "lucide-react";
 import {
   generateSingleConsultantPdfHtml,
@@ -112,6 +114,7 @@ function ConsultantRegistryContent() {
   const [selectedAttendance, setSelectedAttendance] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
   const [selectedRecord, setSelectedRecord] = useState<ConsultantRecord | null>(null);
+  const [recordToEdit, setRecordToEdit] = useState<ConsultantRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<ConsultantRecord | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ message: string; ref?: string } | null>(
@@ -772,6 +775,16 @@ function ConsultantRegistryContent() {
 
                           <button
                             type="button"
+                            onClick={() => setRecordToEdit(r)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Consultant Submission in Form 03"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-amber-700" />
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setDeleteCandidate(r)}
                             className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors"
                             title="Delete Record"
@@ -1013,6 +1026,18 @@ function ConsultantRegistryContent() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => {
+                    const target = selectedRecord;
+                    setSelectedRecord(null);
+                    setRecordToEdit(target);
+                  }}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit in Form 03</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => handleDownloadSingleConsultantPdf(selectedRecord)}
                   className="px-4 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-xl text-xs font-bold transition-colors inline-flex items-center gap-1.5 shadow-xs"
                 >
@@ -1027,6 +1052,73 @@ function ConsultantRegistryContent() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================= */}
+      {/* FULL-PAGE CONSULTANT FORM 03 EDITOR MODAL */}
+      {/* ========================================================= */}
+      {recordToEdit && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col w-screen h-screen animate-fadeIn">
+          <div className="bg-[#0b1f3a] border-b border-blue-900/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 shadow-md">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordToEdit(null);
+                  fetchRecords();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition-all cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Consultants</span>
+              </button>
+              <div className="h-5 w-px bg-white/20 hidden sm:block" />
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <span className="font-extrabold text-sm sm:text-base text-white truncate">
+                  Edit Official Submission: <span className="font-mono text-amber-300">{recordToEdit.ref}</span>
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-blue-950">
+                  {recordToEdit.contractor || recordToEdit.questionnaireData?.organizationName || "Consultant"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-800 text-blue-100 border border-blue-700">
+                  Form 03 &bull; Consultant
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`/register/consultant?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Open in separate tab"
+              >
+                <span className="hidden md:inline">Open in Tab</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordToEdit(null);
+                  fetchRecords();
+                }}
+                className="p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                title="Close and Return to Consultants"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 w-full h-full bg-slate-100 relative overflow-hidden">
+            <iframe
+              src={`/register/consultant?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true&embed=true`}
+              className="w-full h-full border-0"
+              title={`Edit Consultant ${recordToEdit.ref}`}
+            />
           </div>
         </div>
       )}

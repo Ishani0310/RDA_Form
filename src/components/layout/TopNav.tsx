@@ -599,8 +599,12 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
                   {selectedNotification.type === "DRAFT" && selectedNotification.reference && (
                     <button
                       onClick={() => {
+                        const isConsultantRef =
+                          selectedNotification.reference!.toLowerCase().startsWith("consultant-") ||
+                          selectedNotification.link?.startsWith("/consultants");
+                        const baseForm = isConsultantRef ? "/register/consultant" : "/register";
                         window.open(
-                          `/register?ref=${encodeURIComponent(
+                          `${baseForm}?ref=${encodeURIComponent(
                             selectedNotification.reference!
                           )}`,
                           "_blank"

@@ -30,7 +30,13 @@ import {
   ChevronUp,
   Copy,
   RefreshCw,
+  Save,
+  Download,
 } from "lucide-react";
+import {
+  generateSingleConsultantPdfHtml,
+  openPdfWindow,
+} from "@/lib/registry-pdf-helpers";
 
 const CONSULTANCY_DOMAINS = [
   "Highway & Geometric Design",
@@ -84,6 +90,15 @@ export default function ConsultantRegistrationForm() {
   const [checkingEmail, setCheckingEmail] = useState(false);
   const [emailUniqueError, setEmailUniqueError] = useState<string | null>(null);
 
+  // Admin Live Edit Mode state (verified server-side via officer session)
+  const [isAdminEditMode, setIsAdminEditMode] = useState<boolean>(false);
+  const [isEmbedMode, setIsEmbedMode] = useState<boolean>(false);
+  const [adminTargetRef, setAdminTargetRef] = useState<string>("");
+  const [submissionStatus, setSubmissionStatus] = useState<string>("Draft");
+  const [adminSaving, setAdminSaving] = useState<boolean>(false);
+  const [adminSaveSuccess, setAdminSaveSuccess] = useState<string | null>(null);
+  const [loadingInitialRecord, setLoadingInitialRecord] = useState<boolean>(false);
+
   // Draft auto-save state & refs
   const [draftToken, setDraftToken] = useState<string>("");
   const [draftRef, setDraftRef] = useState<string>("");
@@ -99,23 +114,28 @@ export default function ConsultantRegistrationForm() {
 
   const storageKey = "rda_form3_draft_consultant";
 
-  // Restore active draft from URL or localStorage on mount
+  // Restore active draft or Admin Edit record from URL or localStorage on mount
   useEffect(() => {
     const restoreDraft = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
-        const urlToken = (params.get("token") || params.get("ref") || "").trim();
+        const urlToken = (params.get("token") || params.get("ref") || params.get("reference") || "").trim();
+        const embedParam = params.get("embed") === "true";
+        setIsEmbedMode(embedParam);
+
         const storedRaw = window.localStorage.getItem(storageKey);
         const storedParsed = storedRaw ? JSON.parse(storedRaw) : null;
         const resumeCandidate = urlToken || storedParsed?.token || "";
         if (!resumeCandidate) return;
 
         isRestoringRef.current = true;
+        if (urlToken) setLoadingInitialRecord(true);
         const res = await fetch(`/api/public/draft?token=${encodeURIComponent(resumeCandidate)}`);
         const data = await res.json();
-        if (res.ok && data.success && data.draft && data.draft.status === "Draft") {
+        const adminVerified = Boolean(data?.draft?.isAdminVerified);
+        if (res.ok && data.success && data.draft && (adminVerified || data.draft.status === "Draft")) {
           const dq = data.draft.questionnaireData || {};
-          const restoredOrg = dq.organizationName || "";
+          const restoredOrg = dq.organizationName || data.draft.contractor?.businessName || "";
           const restoredPhone = dq.contactNumber || data.draft.contractor?.contactOfficer?.phone || "";
           const restoredEmail = dq.email || data.draft.contractor?.contactOfficer?.email || "";
           const restoredWill = dq.willParticipate === "No" ? "No" : "Yes";
@@ -170,20 +190,29 @@ export default function ConsultantRegistrationForm() {
           setDeclarantDesignation(restoredDecDesig);
           setDeclaredAgreed(restoredDecAgreed);
 
-          const tok = data.draft.resumeToken || resumeCandidate;
-          const ref = data.draft.submissionReference || "";
+          const tok = data.draft.resumeToken || (adminVerified ? "" : resumeCandidate);
+          const ref = data.draft.submissionReference || urlToken || "";
           draftTokenRef.current = tok;
           draftRefRef.current = ref;
           setDraftToken(tok);
           setDraftRef(ref);
-          setAutoSaveStatus("saved");
-          setLastSavedTime(new Date());
-        } else if (storedRaw) {
+          setSubmissionStatus(data.draft.status || "Draft");
+
+          if (adminVerified) {
+            setIsAdminEditMode(true);
+            setAdminTargetRef(ref);
+            setAutoSaveStatus("idle");
+          } else {
+            setAutoSaveStatus("saved");
+            setLastSavedTime(new Date());
+          }
+        } else if (storedRaw && !urlToken) {
           window.localStorage.removeItem(storageKey);
         }
       } catch {
         // Ignore restore errors
       } finally {
+        setLoadingInitialRecord(false);
         setTimeout(() => {
           isRestoringRef.current = false;
         }, 300);
@@ -259,7 +288,7 @@ export default function ConsultantRegistrationForm() {
   ]);
 
   const performDraftSave = useCallback(async () => {
-    if (isSubmittingRef.current || isRestoringRef.current || submittedRef) return;
+    if (isAdminEditMode || isSubmittingRef.current || isRestoringRef.current || submittedRef) return;
     const cleanOrg = organizationName.trim();
     const cleanEmail = email.trim().toLowerCase();
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
@@ -361,12 +390,13 @@ export default function ConsultantRegistrationForm() {
     declaredAgreed,
     emailUniqueError,
     submittedRef,
+    isAdminEditMode,
     buildConsultantPayload,
   ]);
 
-  // Debounced auto-save when user starts filling Form 3
+  // Debounced auto-save when user starts filling Form 3 (disabled in Admin Edit Mode)
   useEffect(() => {
-    if (submittedRef || isRestoringRef.current || isSubmittingRef.current) return;
+    if (isAdminEditMode || submittedRef || isRestoringRef.current || isSubmittingRef.current) return;
 
     const cleanOrg = organizationName.trim();
     const cleanEmail = email.trim().toLowerCase();
@@ -429,10 +459,12 @@ export default function ConsultantRegistrationForm() {
     declarantDesignation,
     declaredAgreed,
     submittedRef,
+    isAdminEditMode,
     performDraftSave,
   ]);
 
   const handleEmailBlur = async () => {
+    if (isAdminEditMode) return;
     const rawEmail = email.trim().toLowerCase();
     if (!rawEmail) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
@@ -560,8 +592,80 @@ export default function ConsultantRegistrationForm() {
     return true;
   };
 
+  const handleAdminSave = async () => {
+    setErrorMsg(null);
+    setAdminSaveSuccess(null);
+
+    if (!validate()) {
+      return;
+    }
+
+    setAdminSaving(true);
+    try {
+      const built = buildConsultantPayload();
+      const targetRef = adminTargetRef || draftRefRef.current;
+      if (!targetRef) {
+        throw new Error("Missing submission reference number for admin update.");
+      }
+
+      const res = await fetch("/api/submissions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: targetRef,
+          updates: {
+            organizationName: built.businessName,
+            contactNumber: built.questionnaireData.contactNumber,
+            email: built.questionnaireData.email,
+            willParticipate: built.questionnaireData.willParticipate,
+            participantCategory: "Consultant",
+            participant1: built.questionnaireData.participant1,
+            mattersForDiscussion: (built.questionnaireData.mattersForDiscussionList || []).join("\n"),
+            questionnaireData: built.questionnaireData,
+          },
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to update consultant registration.");
+      }
+
+      setAdminSaveSuccess(
+        `Changes saved to official Consultant Registry successfully! Reference: ${targetRef}.`
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err: any) {
+      setErrorMsg(err.message || "Failed to save consultant changes.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setAdminSaving(false);
+    }
+  };
+
+  const handleDownloadAdminPdf = () => {
+    const built = buildConsultantPayload();
+    const html = generateSingleConsultantPdfHtml({
+      id: adminTargetRef || "consultant",
+      ref: adminTargetRef || draftRefRef.current || "Consultant-Form",
+      contractor: built.businessName || "Consultant",
+      regNo: "N/A",
+      grade: "Consultant",
+      submissionType: "Annual_Capacity_Declaration",
+      provincialOffice: "Western Province",
+      status: submissionStatus,
+      category: "Consultant",
+      questionnaireData: built.questionnaireData as any,
+    });
+    openPdfWindow(html, `RDA_Consultant_${adminTargetRef || "Form"}`);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAdminEditMode) {
+      await handleAdminSave();
+      return;
+    }
     setErrorMsg(null);
 
     if (!validate()) {
@@ -768,8 +872,70 @@ export default function ConsultantRegistrationForm() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-6 sm:py-10 px-3 sm:px-6 font-sans antialiased text-slate-800">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <div className={`min-h-screen bg-slate-50 ${isEmbedMode ? "py-4 px-3 sm:px-5" : "py-6 sm:py-10 px-3 sm:px-6"} font-sans antialiased text-slate-800`}>
+      <div className={`${isEmbedMode ? "max-w-5xl" : "max-w-4xl"} mx-auto space-y-6`}>
+        {/* Administrator Edit Mode Top Action Bar */}
+        {isAdminEditMode && (
+          <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg border border-blue-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-400 text-blue-950 flex items-center justify-center font-bold shrink-0 shadow-xs">
+                <ShieldCheck className="w-5 h-5 text-blue-950" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-sm sm:text-base text-white">
+                    Administrator Edit Mode
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-400 text-blue-950">
+                    Form 03 &bull; Consultant
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/10 text-blue-200 border border-white/20">
+                    Status: {submissionStatus}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-400/30">
+                    Manual Save Only
+                  </span>
+                </div>
+                <p className="text-xs text-blue-200 truncate">
+                  Editing official Consultant record: <strong className="font-mono text-white">{adminTargetRef || draftRef || "Filing"}</strong> &bull; Changes save directly to the official Consultant Registry.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={handleDownloadAdminPdf}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAdminSave}
+                disabled={adminSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 font-extrabold text-xs shadow-md transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {adminSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{adminSaving ? "Saving..." : "Save Changes"}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {loadingInitialRecord && (
+          <div className="p-4 bg-blue-50 border border-blue-200 rounded-xl text-blue-900 text-xs flex items-center gap-2.5 shadow-sm font-semibold">
+            <RefreshCw className="w-4 h-4 animate-spin text-blue-800 shrink-0" />
+            <span>Loading official Consultant registration details...</span>
+          </div>
+        )}
+
+        {adminSaveSuccess && (
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-start gap-2.5 shadow-sm font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span>{adminSaveSuccess}</span>
+          </div>
+        )}
         {/* ========================================================= */}
         {/* TOP GOVERNMENT BANNER - CLEAN FORM 1 STYLE WITH ACCORDION */}
         {/* ========================================================= */}
@@ -1178,13 +1344,18 @@ export default function ConsultantRegistrationForm() {
               <div>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || adminSaving}
                   className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-950 text-white rounded-xl font-bold text-sm shadow-md hover:shadow-lg hover:from-blue-900 hover:to-blue-900 transition-all flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {submitting ? (
+                  {submitting || adminSaving ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Filing Consultant Registration...</span>
+                      <span>{isAdminEditMode ? "Saving Changes..." : "Filing Consultant Registration..."}</span>
+                    </>
+                  ) : isAdminEditMode ? (
+                    <>
+                      <Save className="w-4 h-4 text-amber-300" />
+                      <span>Save Changes to Consultant Registry</span>
                     </>
                   ) : (
                     <>
@@ -1541,17 +1712,22 @@ export default function ConsultantRegistrationForm() {
                 )}
               </div>
 
-              {/* Submit Button */}
+              {/* Submit / Admin Save Button */}
               <div className="pt-4">
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || adminSaving}
                   className="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-950 text-white rounded-xl font-bold text-sm shadow-md hover:shadow-lg hover:from-blue-900 hover:to-blue-900 transition-all flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {submitting ? (
+                  {submitting || adminSaving ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      <span>Filing Consultant Registration...</span>
+                      <span>{isAdminEditMode ? "Saving Changes..." : "Filing Consultant Registration..."}</span>
+                    </>
+                  ) : isAdminEditMode ? (
+                    <>
+                      <Save className="w-4 h-4 text-amber-300" />
+                      <span>Save Changes to Consultant Registry</span>
                     </>
                   ) : (
                     <>

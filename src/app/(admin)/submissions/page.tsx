@@ -50,6 +50,8 @@ interface FormattedSubmission {
   provincialOffice: string;
   status: string;
   category?: string;
+  formId?: string;
+  formSlug?: string;
   isViewed?: boolean;
   viewedAt?: string | null;
   viewedByName?: string | null;
@@ -128,6 +130,35 @@ function escapeHtml(str: any): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+
+const isConsultantSubmission = (s?: {
+  ref?: string;
+  formId?: string;
+  formSlug?: string;
+  category?: string;
+  questionnaireData?: any;
+} | null): boolean => {
+  if (!s) return false;
+  const slug = (s.formSlug || "").toLowerCase();
+  return Boolean(
+    s.formId === "RDA-CONSULTANT-Q" ||
+      ["consultant", "consultor", "form3", "form-3"].includes(slug) ||
+      s.category === "Consultant" ||
+      s.questionnaireData?.participantCategory === "Consultant" ||
+      s.ref?.toLowerCase().startsWith("consultant-")
+  );
+};
+
+const getSubmissionFormUrl = (
+  s: { ref: string; formId?: string; formSlug?: string; category?: string; questionnaireData?: any },
+  params: { admin?: boolean; embed?: boolean } = {}
+): string => {
+  const basePath = isConsultantSubmission(s) ? "/register/consultant" : "/register";
+  const query = new URLSearchParams({ ref: s.ref });
+  if (params.admin) query.set("admin", "true");
+  if (params.embed) query.set("embed", "true");
+  return `${basePath}?${query.toString()}`;
+};
 
 function SubmissionsContent() {
   const searchParams = useSearchParams();
@@ -1787,11 +1818,11 @@ function SubmissionsContent() {
                           </button>
                         ) : (
                           <a
-                            href={`/register?ref=${encodeURIComponent(s.ref)}`}
+                            href={getSubmissionFormUrl(s)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-purple-900 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200/60 transition-all"
-                            title="Open / Resume Contractor Form"
+                            title={isConsultantSubmission(s) ? "Open / Resume Consultant Form 03" : "Open / Resume Contractor Form"}
                           >
                             <FileText className="w-3.5 h-3.5 text-purple-700" />
                             <span>Form</span>
@@ -2708,14 +2739,14 @@ function SubmissionsContent() {
                   </button>
                 ) : (
                   <a
-                    href={`/register?ref=${encodeURIComponent(selectedSub.ref)}`}
+                    href={getSubmissionFormUrl(selectedSub)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-purple-900 bg-purple-100 hover:bg-purple-200 rounded-lg border border-purple-300 transition-all"
-                    title="Open live form for contractor editing"
+                    title="Open live form for editing"
                   >
                     <FileText className="w-4 h-4 text-purple-700" />
-                    <span>Open Contractor Form &rarr;</span>
+                    <span>{isConsultantSubmission(selectedSub) ? "Open Consultant Form" : "Open Contractor Form"} &rarr;</span>
                   </a>
                 )}
                 <button
@@ -2838,14 +2869,14 @@ function SubmissionsContent() {
                   {subToEdit.contractor || "Contractor"}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-800 text-blue-100 border border-blue-700">
-                  Public Form 1
+                  {isConsultantSubmission(subToEdit) ? "Form 03 • Consultant" : "Public Form 1"}
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <a
-                href={`/register?ref=${encodeURIComponent(subToEdit.ref)}&admin=true`}
+                href={getSubmissionFormUrl(subToEdit, { admin: true })}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-3 py-1.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
@@ -2871,7 +2902,7 @@ function SubmissionsContent() {
           {/* Full Page Editor Body */}
           <div className="flex-1 w-full h-full bg-slate-100 relative overflow-hidden">
             <iframe
-              src={`/register?ref=${encodeURIComponent(subToEdit.ref)}&admin=true&embed=true`}
+              src={getSubmissionFormUrl(subToEdit, { admin: true, embed: true })}
               className="w-full h-full border-0"
               title={`Edit Submission ${subToEdit.ref}`}
             />

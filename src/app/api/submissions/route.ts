@@ -672,6 +672,10 @@ export async function PUT(request: NextRequest) {
           if (updatedQData.supplierDetails?.materialsSupplied?.length) {
             contractor.primarySpeciality = updatedQData.supplierDetails.materialsSupplied.join(", ");
           }
+        } else if (updatedQData.participantCategory === "Consultant") {
+          if (Array.isArray(updatedQData.areasOfSpecialty) && updatedQData.areasOfSpecialty.length > 0) {
+            contractor.primarySpeciality = updatedQData.areasOfSpecialty.join(", ");
+          }
         } else {
           if (updatedQData.ictadRegistrationNumber) {
             contractor.registrationNumber = updatedQData.ictadRegistrationNumber;
