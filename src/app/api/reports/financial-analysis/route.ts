@@ -3,6 +3,7 @@ import { getCurrentOfficerSession } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Submission } from "@/models/Submission";
 import { FINANCIAL_YEARS } from "@/lib/questionnaire-types";
+import { normalizeStakeholderCategory } from "@/lib/report-helpers";
 
 export interface CompanyFinancialRecord {
   id: string;
@@ -58,11 +59,11 @@ export async function GET(request: NextRequest) {
     const yearParam = (searchParams.get("year") || "2024/2025").trim();
     const search = (searchParams.get("search") || "").trim().toLowerCase();
 
-    // Fetch official contractor submissions that contain financial data
+    // Fetch official contractor submissions only (officers, suppliers, and consultants do not have financial tables)
     const filterQuery: Record<string, any> = {
       status: { $ne: "Draft" },
-      submissionReference: { $not: /^DFT-/ },
-      formId: { $ne: "RDA-SUPPLIER-Q" },
+      submissionReference: { $not: /^(?:DFT-|Supplier-|Consultant-)/ },
+      formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] },
       isDemoRecord: { $ne: true },
     };
 
@@ -71,7 +72,7 @@ export async function GET(request: NextRequest) {
     }
 
     const docs = await Submission.find(filterQuery)
-      .select("submissionReference contractor provincialOffice status submittedAt createdAt questionnaireData")
+      .select("submissionReference contractor provincialOffice status submittedAt createdAt formId formSlug questionnaireData")
       .lean();
 
     const companyRecords: CompanyFinancialRecord[] = [];
@@ -93,7 +94,19 @@ export async function GET(request: NextRequest) {
 
     for (const doc of docs) {
       const q = (doc as any).questionnaireData || {};
-      const companyName = q.organizationName || (doc as any).contractor || "Unnamed Company";
+      const resolvedCategory = normalizeStakeholderCategory({
+        id: doc._id.toString(),
+        ref: doc.submissionReference,
+        contractor: "",
+        formId: (doc as any).formId,
+        formSlug: (doc as any).formSlug,
+        questionnaireData: q,
+      });
+      if (resolvedCategory !== "Contractor") {
+        continue;
+      }
+
+      const companyName = q.organizationName || "Unnamed Company";
       if (companyName.toLowerCase().includes("testing") || companyName.toLowerCase().includes("dummy")) {
         continue;
       }

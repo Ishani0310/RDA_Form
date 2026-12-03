@@ -323,10 +323,10 @@ export default function FinancialAnalyticsPage() {
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1 flex items-center gap-2.5">
             <TrendingUp className="w-6 h-6 text-blue-900" />
-            Financial Analysis by Organization
+            Financial Analysis by Contractor
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
-            Organization reference number, name, phone number, and 5-year financial statement table for each organization (all values in full LKR).
+            Contractor reference number, organization name, phone number, and 5-year financial statement table for each contractor (all values in full LKR).
           </p>
         </div>
 
@@ -392,7 +392,7 @@ export default function FinancialAnalyticsPage() {
           >
             {onlyWithFinancials
               ? `With Financial Data Only (${withFinancialCount})`
-              : `Showing All (${companies.length}) • With Data: ${withFinancialCount}`}
+              : `Showing All Contractors (${companies.length}) • With Data: ${withFinancialCount}`}
           </button>
         </div>
       </div>
