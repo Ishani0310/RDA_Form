@@ -26,6 +26,7 @@ import {
   CopyCheck,
 } from "lucide-react";
 import ParticipatingWorkshopTable from "@/components/admin/ParticipatingWorkshopTable";
+import ParticipatingDraftsCard from "@/components/admin/ParticipatingDraftsCard";
 import MattersAnalysisCard from "@/components/admin/MattersAnalysisCard";
 import SpecialtyCidaAnalysisCard from "@/components/admin/SpecialtyCidaAnalysisCard";
 import RdaIcdpExperienceCard from "@/components/admin/RdaIcdpExperienceCard";
@@ -113,6 +114,43 @@ export default function ReportsHubPage() {
   const participatingSubmissions = useMemo(() => {
     return cleanSubmissions.filter((s) => s.questionnaireData?.willParticipate === "Yes");
   }, [cleanSubmissions]);
+
+  const participatingDraftSubmissions = useMemo(() => {
+    return submissions.filter((s) => {
+      if (s.status !== "Draft" || s.ref?.startsWith("DFT-")) return false;
+      const q = s.questionnaireData || {};
+      const orgName = (s.contractor || q.organizationName || "").toLowerCase();
+      if (orgName.includes("testing") || orgName.includes("dummy")) return false;
+      return q.willParticipate === "Yes";
+    });
+  }, [submissions]);
+
+  const participatingWithDrafts = useMemo(() => {
+    return [...participatingSubmissions, ...participatingDraftSubmissions];
+  }, [participatingSubmissions, participatingDraftSubmissions]);
+
+  const participatingDraftMetrics = useMemo(() => {
+    let contractors = 0;
+    let suppliers = 0;
+    let officers = 0;
+    let consultants = 0;
+
+    participatingDraftSubmissions.forEach((s) => {
+      const cat = normalizeStakeholderCategory(s);
+      if (cat === "Contractor") contractors++;
+      else if (cat === "Supplier") suppliers++;
+      else if (cat === "Government Officer") officers++;
+      else if (cat === "Consultant") consultants++;
+    });
+
+    return {
+      total: participatingDraftSubmissions.length,
+      contractors,
+      suppliers,
+      officers,
+      consultants,
+    };
+  }, [participatingDraftSubmissions]);
 
   // All valid submitted records across Form 1, Form 2, Form 3 for Matters analysis
   const allValidForMatters = useMemo(() => {
@@ -369,13 +407,18 @@ export default function ReportsHubPage() {
                 Entities and representatives who confirmed they will attend the ICDP workshop.
               </p>
 
-              <div className="mt-5 flex items-baseline gap-2">
+              <div className="mt-5 flex items-baseline gap-2 flex-wrap">
                 <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
                   {metrics.participatingCount}
                 </span>
                 <span className="text-xs text-blue-600 font-bold uppercase tracking-wider">
                   Confirmed Attendees
                 </span>
+                {participatingDraftMetrics.total > 0 && (
+                  <span className="text-xs font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
+                    + {participatingDraftMetrics.total} Drafts
+                  </span>
+                )}
               </div>
             </div>
 
@@ -685,6 +728,56 @@ export default function ReportsHubPage() {
               </div>
             </div>
           </div>
+
+          {/* 7. PARTICIPATING DRAFTS CARD */}
+          <div className="bg-white p-7 rounded-2xl border-2 border-amber-300 hover:border-amber-500 shadow-sm hover:shadow-md transition-all flex flex-col justify-between group">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="w-12 h-12 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-sm">
+                  <Clock className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-semibold text-amber-900 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                  Attending Drafts
+                </span>
+              </div>
+
+              <h2 className="text-xl font-bold text-slate-900 mt-4 group-hover:text-amber-700 transition-colors">
+                Participating Drafts
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                Separate view of in-progress Draft registrations marked Attending with organization contact &amp; Participants 1 &amp; 2 details.
+              </p>
+
+              <div className="mt-5 flex items-baseline gap-2">
+                <span className="text-4xl font-extrabold text-slate-900 font-mono tracking-tight">
+                  {participatingDraftMetrics.total}
+                </span>
+                <span className="text-xs text-amber-700 font-bold uppercase tracking-wider">
+                  Participating Drafts
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-6 pt-5 border-t border-slate-100 space-y-3">
+              <Link
+                href="/reports/participating-drafts"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all"
+              >
+                <span>View Participating Drafts</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 flex items-center justify-around flex-wrap gap-2 text-xs font-medium text-slate-600">
+                <span>Contractors ({participatingDraftMetrics.contractors})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Suppliers ({participatingDraftMetrics.suppliers})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Officers ({participatingDraftMetrics.officers})</span>
+                <span className="text-slate-300 font-bold">&bull;</span>
+                <span>Consultants ({participatingDraftMetrics.consultants})</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Visual Progress Split Bars (Unified RDA Theme) */}
@@ -783,8 +876,11 @@ export default function ReportsHubPage() {
           </div>
         </div>
 
-        {/* Full Workshop Participating Stakeholders Table */}
-        <ParticipatingWorkshopTable records={participatingSubmissions} loading={loading} />
+        {/* Full Workshop Participating Stakeholders Table (Submitted + Participating Drafts) */}
+        <ParticipatingWorkshopTable records={participatingWithDrafts} loading={loading} />
+
+        {/* Separate Participating Drafts Directory with Org Contact + Participant 1 & 2 Details */}
+        <ParticipatingDraftsCard records={allNonDemoRecords} loading={loading} id="participating-drafts-section" />
 
         {/* Separate Matters Analysis Card with Table */}
         <MattersAnalysisCard records={allValidForMatters} loading={loading} id="matters-section" />

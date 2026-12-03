@@ -58,7 +58,7 @@ export default function ParticipatingHubPage() {
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/submissions?page=1&limit=5000&status=submitted");
+      const res = await fetch("/api/submissions?page=1&limit=5000&includeDrafts=true");
       if (!res.ok) throw new Error("Failed to load records");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -75,10 +75,10 @@ export default function ParticipatingHubPage() {
     fetchRecords();
   }, [fetchRecords]);
 
-  // Clean participating submissions
+  // All participating submissions (includes Submitted + Drafts where willParticipate === "Yes")
   const participatingSubmissions = useMemo(() => {
     return submissions.filter((s) => {
-      if (s.ref?.startsWith("DFT-") || s.status === "Draft") return false;
+      if (s.ref?.startsWith("DFT-")) return false;
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
       if (orgName.includes("testing") || orgName.includes("dummy")) return false;

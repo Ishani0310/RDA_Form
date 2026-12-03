@@ -119,6 +119,7 @@ export default function ReportDirectoryView({
   const [submissions, setSubmissions] = useState<FormattedRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
+  const [statusScope, setStatusScope] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
   const [districtFilter, setDistrictFilter] = useState<string>("All Districts");
   const [datePreset, setDatePreset] = useState<string>("all");
   const [startDate, setStartDate] = useState<string>("");
@@ -126,11 +127,15 @@ export default function ReportDirectoryView({
   const [selectedRecord, setSelectedRecord] = useState<FormattedRecord | null>(null);
 
   const showLocation = categoryFilter === "Supplier";
+  const allowDrafts = attendanceFilter === "Yes";
 
   const fetchRecords = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/submissions?page=1&limit=5000&status=submitted");
+      const url = allowDrafts
+        ? "/api/submissions?page=1&limit=5000&includeDrafts=true"
+        : "/api/submissions?page=1&limit=5000&status=submitted";
+      const res = await fetch(url);
       if (!res.ok) throw new Error("Failed to load records");
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
@@ -141,7 +146,7 @@ export default function ReportDirectoryView({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [allowDrafts]);
 
   useEffect(() => {
     fetchRecords();
@@ -150,8 +155,13 @@ export default function ReportDirectoryView({
   // Overall attendance base filter (Yes vs No vs All)
   const attendanceBaseRecords = useMemo(() => {
     return submissions.filter((s) => {
-      // Exclude fake/test entries and internal draft tokens
-      if (s.ref?.startsWith("DFT-") || s.status === "Draft") return false;
+      // Exclude fake/test entries and internal transient tokens
+      if (s.ref?.startsWith("DFT-")) return false;
+      if (!allowDrafts && s.status === "Draft") return false;
+      if (allowDrafts) {
+        if (statusScope === "SUBMITTED" && s.status === "Draft") return false;
+        if (statusScope === "DRAFT" && s.status !== "Draft") return false;
+      }
       const q = s.questionnaireData || {};
       const orgName = (s.contractor || q.organizationName || "").toLowerCase();
       if (orgName.includes("testing") || orgName.includes("dummy")) return false;
@@ -164,7 +174,7 @@ export default function ReportDirectoryView({
 
       return true;
     });
-  }, [submissions, attendanceFilter]);
+  }, [submissions, attendanceFilter, allowDrafts, statusScope]);
 
   // Counts for tabs
   const tabCounts = useMemo(() => {
@@ -402,9 +412,9 @@ export default function ReportDirectoryView({
           </div>
         </div>
 
-        {/* Simple Clean Search Bar */}
-        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm mb-5 print:hidden">
-          <div className="relative">
+        {/* Search Bar + Optional Status Filter */}
+        <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm mb-5 print:hidden flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -422,6 +432,30 @@ export default function ReportDirectoryView({
               </button>
             )}
           </div>
+          {allowDrafts && (
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+              {(
+                [
+                  { key: "ALL", label: "All (Submitted + Draft)" },
+                  { key: "SUBMITTED", label: "Submitted Only" },
+                  { key: "DRAFT", label: "Drafts Only" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setStatusScope(opt.key)}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                    statusScope === opt.key
+                      ? "bg-blue-900 text-white border-blue-900"
+                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Records Table */}
@@ -473,7 +507,20 @@ export default function ReportDirectoryView({
                     return (
                       <tr key={s.id || idx} className="hover:bg-blue-50/40 transition-colors">
                         <td className="p-3 font-semibold text-slate-400">{idx + 1}</td>
-                        <td className="p-3 font-mono font-bold text-blue-950 whitespace-nowrap">{row.ref}</td>
+                        <td className="p-3 whitespace-nowrap">
+                          <div className="font-mono font-bold text-blue-950">{row.ref}</div>
+                          {allowDrafts && (
+                            <span
+                              className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase border ${
+                                row.status === "Draft"
+                                  ? "bg-amber-100 text-amber-900 border-amber-300"
+                                  : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              }`}
+                            >
+                              {row.status === "Draft" ? "Draft" : row.status}
+                            </span>
+                          )}
+                        </td>
                         <td className="p-3 font-bold text-slate-900">{row.orgName}</td>
                         <td className="p-3 whitespace-nowrap">
                           <span
