@@ -124,109 +124,121 @@ export async function GET(request: NextRequest) {
       // Background draft cleanup guard
     }
 
-    const query: Record<string, unknown> = {};
+    const baseConditions: Record<string, unknown>[] = [
+      // Always exclude demo records from real queries and counts
+      { isDemoRecord: { $ne: true } },
+    ];
+    const extraConditions: Record<string, unknown>[] = [];
 
     const excludeForm = searchParams.get("excludeForm");
     if (excludeForm === "supplier") {
       // Keep Form 1 (RDA-ICDP-*) records even if category is Supplier; exclude only genuine Form 2 (Supplier- / non-Form-1 RDA-SUPPLIER-Q)
-      query.$nor = [
-        { submissionReference: /^Supplier-/i },
-        { formId: "RDA-SUPPLIER-Q", submissionReference: { $not: /^RDA-ICDP-/i } },
-      ];
+      baseConditions.push({
+        $nor: [
+          { submissionReference: /^Supplier-/i },
+          { formId: "RDA-SUPPLIER-Q", submissionReference: { $not: /^RDA-ICDP-/i } },
+        ],
+      });
     }
 
     // Specific Form Filter
     if (formFilter && formFilter !== "ALL") {
       if (formFilter === "supplier" || formFilter === "RDA-SUPPLIER-Q") {
-        query.formId = "RDA-SUPPLIER-Q";
+        baseConditions.push({ formId: "RDA-SUPPLIER-Q" });
       } else if (formFilter === "consultant" || formFilter === "RDA-CONSULTANT-Q") {
-        query.$or = [
-          { formId: "RDA-CONSULTANT-Q" },
-          { formSlug: "consultant" },
-          { formSlug: "consultor" },
-          { formSlug: "form3" },
-          { "questionnaireData.participantCategory": "Consultant" },
-          { category: "Consultant" },
-          { submissionReference: { $regex: /^Consultant-/i } },
-        ];
+        baseConditions.push({
+          $or: [
+            { formId: "RDA-CONSULTANT-Q" },
+            { formSlug: "consultant" },
+            { formSlug: "consultor" },
+            { formSlug: "form3" },
+            { "questionnaireData.participantCategory": "Consultant" },
+            { category: "Consultant" },
+            { submissionReference: { $regex: /^Consultant-/i } },
+          ],
+        });
       } else if (formFilter === "contractor" || formFilter === "RDA-ICDP-CONTRACTOR-Q") {
-        query.formId = { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] };
-        query.submissionReference = { $not: /^(?:Supplier-|Consultant-)/i };
+        baseConditions.push({
+          formId: { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] },
+          submissionReference: { $not: /^(?:Supplier-|Consultant-)/i },
+        });
       } else {
-        query.formId = formFilter;
+        baseConditions.push({ formId: formFilter });
       }
     }
 
     // Provincial Director / Engineer scoping
     if (session.role === "PROVINCIAL_DIRECTOR") {
-      query.provincialOffice = session.assignedProvince;
+      baseConditions.push({ provincialOffice: session.assignedProvince });
     } else if (province && province !== "All Provincial Offices") {
-      query.provincialOffice = province;
+      baseConditions.push({ provincialOffice: province });
     }
 
     // Direct reference match - if specific ref is requested, bypass category/status restrictions so it is always found
     if (ref) {
-      query.submissionReference = ref;
+      baseConditions.push({ submissionReference: ref });
     } else {
       // Category filter (Contractor, Supplier, Government Officer, Consultant)
       if (category && category !== "All Categories") {
         if (category === "Consultant") {
-          query.$or = [
-            { "questionnaireData.participantCategory": "Consultant" },
-            { category: "Consultant" },
-            { formId: "RDA-CONSULTANT-Q" },
-            { formSlug: "consultant" },
-            { submissionReference: { $regex: /^Consultant-/i } },
-          ];
+          baseConditions.push({
+            $or: [
+              { "questionnaireData.participantCategory": "Consultant" },
+              { category: "Consultant" },
+              { formId: "RDA-CONSULTANT-Q" },
+              { formSlug: "consultant" },
+              { submissionReference: { $regex: /^Consultant-/i } },
+            ],
+          });
         } else {
-          query["questionnaireData.participantCategory"] = category;
+          baseConditions.push({ "questionnaireData.participantCategory": category });
         }
       }
 
       // Workshop Attendance filter (Yes, No)
       if (attendance && attendance !== "All Attendance") {
-        query["questionnaireData.willParticipate"] = attendance;
+        baseConditions.push({ "questionnaireData.willParticipate": attendance });
       }
 
       // Review / Viewed Status filter (unseen, seen)
       if (viewStatus === "unseen") {
-        query.$or = [{ isViewed: false }, { isViewed: { $exists: false } }];
+        extraConditions.push({ $or: [{ isViewed: false }, { isViewed: { $exists: false } }] });
       } else if (viewStatus === "seen") {
-        query.isViewed = true;
+        extraConditions.push({ isViewed: true });
       }
-
-      // Always exclude demo records from real query
-      query.isDemoRecord = { $ne: true };
 
       // Status filter
       if (status && status !== "All Statuses") {
         const lower = status.toLowerCase();
         if (lower === "edit_requested") {
-          query.editRequested = true;
+          extraConditions.push({ editRequested: true });
         } else if (lower === "submitted") {
-          query.status = { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] };
-          query.submissionReference = { $not: /^DFT-/ };
+          extraConditions.push({
+            status: { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] },
+            submissionReference: { $not: /^DFT-/ },
+          });
         } else if (lower === "draft") {
-          query.status = "Draft";
+          extraConditions.push({ status: "Draft" });
         } else if (lower === "under_review") {
-          query.status = "Under_Review";
+          extraConditions.push({ status: "Under_Review" });
         } else if (lower === "approved" || lower === "verified") {
-          query.status = "Verified";
+          extraConditions.push({ status: "Verified" });
         } else if (lower === "rejected" || lower === "action_required") {
-          query.status = { $in: ["Rejected", "Action_Required"] };
+          extraConditions.push({ status: { $in: ["Rejected", "Action_Required"] } });
         } else {
-          query.status = status;
+          extraConditions.push({ status });
         }
       } else {
         // By default, exclude unsubmitted internal draft references from general listings
         // unless includeDrafts=true is explicitly requested for master exports & registries
-        if (!includeDrafts && !query.submissionReference) {
-          query.submissionReference = { $not: /^DFT-/ };
+        if (!includeDrafts) {
+          baseConditions.push({ submissionReference: { $not: /^DFT-/ } });
         }
       }
+
       // CIDA Grade filter
       if (cidaGrade && cidaGrade !== "All Grades" && !cidaGrade.startsWith("All Grades")) {
-        query["questionnaireData.cidaGrade"] = cidaGrade;
+        baseConditions.push({ "questionnaireData.cidaGrade": cidaGrade });
       }
 
       // Date Range Filter (Filter on createdAt or submittedAt)
@@ -247,7 +259,7 @@ export async function GET(request: NextRequest) {
           }
         }
         if (Object.keys(dateFilter).length > 0) {
-          query.createdAt = dateFilter;
+          baseConditions.push({ createdAt: dateFilter });
         }
       }
     }
@@ -278,116 +290,101 @@ export async function GET(request: NextRequest) {
 
       const matchingContractorIds = matchingContractors.map((c) => c._id);
 
-      query.$or = [
-        // Identifiers & Status
-        { submissionReference: searchRegex },
-        { trackingNumber: searchRegex },
-        { provincialOffice: searchRegex },
-        { status: searchRegex },
-        { category: searchRegex },
-        { formId: searchRegex },
-        { formSlug: searchRegex },
+      baseConditions.push({
+        $or: [
+          // Identifiers & Status
+          { submissionReference: searchRegex },
+          { trackingNumber: searchRegex },
+          { provincialOffice: searchRegex },
+          { status: searchRegex },
+          { category: searchRegex },
+          { formId: searchRegex },
+          { formSlug: searchRegex },
 
-        // Organization & Identification
-        { "questionnaireData.organizationName": searchRegex },
-        { "questionnaireData.supplierDetails.companyName": searchRegex },
-        { "questionnaireData.ictadRegistrationNumber": searchRegex },
-        { "questionnaireData.contactNumber": searchRegex },
-        { "questionnaireData.email": searchRegex },
-        { "questionnaireData.participantCategory": searchRegex },
-        { "questionnaireData.willParticipate": searchRegex },
+          // Organization & Identification
+          { "questionnaireData.organizationName": searchRegex },
+          { "questionnaireData.supplierDetails.companyName": searchRegex },
+          { "questionnaireData.ictadRegistrationNumber": searchRegex },
+          { "questionnaireData.contactNumber": searchRegex },
+          { "questionnaireData.email": searchRegex },
+          { "questionnaireData.participantCategory": searchRegex },
+          { "questionnaireData.willParticipate": searchRegex },
 
-        // Location & Geography
-        { "questionnaireData.province": searchRegex },
-        { "questionnaireData.district": searchRegex },
-        { "questionnaireData.officeAddress": searchRegex },
-        { "questionnaireData.supplierDetails.locationAddress": searchRegex },
-        { "questionnaireData.supplierDetails.province": searchRegex },
-        { "questionnaireData.supplierDetails.district": searchRegex },
+          // Location & Geography
+          { "questionnaireData.province": searchRegex },
+          { "questionnaireData.district": searchRegex },
+          { "questionnaireData.officeAddress": searchRegex },
+          { "questionnaireData.supplierDetails.locationAddress": searchRegex },
+          { "questionnaireData.supplierDetails.province": searchRegex },
+          { "questionnaireData.supplierDetails.district": searchRegex },
 
-        // Representative 1 Details
-        { "questionnaireData.participant1.fullName": searchRegex },
-        { "questionnaireData.participant1.mobileNumber": searchRegex },
-        { "questionnaireData.participant1.email": searchRegex },
-        { "questionnaireData.participant1.designation": searchRegex },
+          // Representative 1 Details
+          { "questionnaireData.participant1.fullName": searchRegex },
+          { "questionnaireData.participant1.mobileNumber": searchRegex },
+          { "questionnaireData.participant1.email": searchRegex },
+          { "questionnaireData.participant1.designation": searchRegex },
 
-        // Representative 2 Details
-        { "questionnaireData.participant2.fullName": searchRegex },
-        { "questionnaireData.participant2.mobileNumber": searchRegex },
-        { "questionnaireData.participant2.email": searchRegex },
-        { "questionnaireData.participant2.designation": searchRegex },
+          // Representative 2 Details
+          { "questionnaireData.participant2.fullName": searchRegex },
+          { "questionnaireData.participant2.mobileNumber": searchRegex },
+          { "questionnaireData.participant2.email": searchRegex },
+          { "questionnaireData.participant2.designation": searchRegex },
 
-        // Supplier Specific Fields
-        { "questionnaireData.supplierDetails.businessRegNumber": searchRegex },
-        { "questionnaireData.supplierDetails.supplierType": searchRegex },
-        { "questionnaireData.supplierDetails.materialsSupplied": searchRegex },
-        { "questionnaireData.supplierDetails.materialsOther": searchRegex },
+          // Supplier Specific Fields
+          { "questionnaireData.supplierDetails.businessRegNumber": searchRegex },
+          { "questionnaireData.supplierDetails.supplierType": searchRegex },
+          { "questionnaireData.supplierDetails.materialsSupplied": searchRegex },
+          { "questionnaireData.supplierDetails.materialsOther": searchRegex },
 
-        // CIDA, Specialties & Experience
-        { "questionnaireData.cidaGrade": searchRegex },
-        { "questionnaireData.areasOfSpecialty": searchRegex },
-        { "questionnaireData.specialtyOther": searchRegex },
-        { "questionnaireData.generalExperience": searchRegex },
-        { "questionnaireData.mattersForDiscussion": searchRegex },
-        { "questionnaireData.mattersForDiscussionList": searchRegex },
+          // CIDA, Specialties & Experience
+          { "questionnaireData.cidaGrade": searchRegex },
+          { "questionnaireData.areasOfSpecialty": searchRegex },
+          { "questionnaireData.specialtyOther": searchRegex },
+          { "questionnaireData.generalExperience": searchRegex },
+          { "questionnaireData.mattersForDiscussion": searchRegex },
+          { "questionnaireData.mattersForDiscussionList": searchRegex },
 
-        ...(matchingContractorIds.length > 0 ? [{ contractor: { $in: matchingContractorIds } }] : []),
-      ];
+          ...(matchingContractorIds.length > 0 ? [{ contractor: { $in: matchingContractorIds } }] : []),
+        ],
+      });
     }
 
-    const baseQueryNoStatus = { ...query };
-    delete baseQueryNoStatus.status;
-    delete baseQueryNoStatus.isViewed;
-    delete baseQueryNoStatus.$or;
+    const buildAndQuery = (conditions: Record<string, unknown>[]) =>
+      conditions.length === 1 ? conditions[0] : conditions.length > 1 ? { $and: conditions } : {};
 
-    if (excludeForm === "supplier") {
-      baseQueryNoStatus.$nor = [
-        { submissionReference: /^Supplier-/i },
-        { formId: "RDA-SUPPLIER-Q", submissionReference: { $not: /^RDA-ICDP-/i } },
-      ];
-    }
+    const baseQueryNoStatus = buildAndQuery(baseConditions);
+    const query = buildAndQuery([...baseConditions, ...extraConditions]);
 
-    if (formFilter && formFilter !== "ALL") {
-      if (formFilter === "supplier" || formFilter === "RDA-SUPPLIER-Q") {
-        baseQueryNoStatus.formId = "RDA-SUPPLIER-Q";
-      } else if (formFilter === "consultant" || formFilter === "RDA-CONSULTANT-Q") {
-        baseQueryNoStatus.$or = [
-          { formId: "RDA-CONSULTANT-Q" },
-          { formSlug: "consultant" },
-          { formSlug: "consultor" },
-          { formSlug: "form3" },
-          { "questionnaireData.participantCategory": "Consultant" },
-          { category: "Consultant" },
-          { submissionReference: { $regex: /^Consultant-/i } },
-        ];
-      } else if (formFilter === "contractor" || formFilter === "RDA-ICDP-CONTRACTOR-Q") {
-        baseQueryNoStatus.formId = { $nin: ["RDA-SUPPLIER-Q", "RDA-CONSULTANT-Q"] };
-        baseQueryNoStatus.submissionReference = { $not: /^(?:Supplier-|Consultant-)/i };
-      } else {
-        baseQueryNoStatus.formId = formFilter;
-      }
-    }
-
-    const [totalCount, submittedCount, draftCount, unseenCount, seenCount] = await Promise.all([
+    const [totalCount, allCount, submittedCount, draftCount, unseenCount, seenCount] = await Promise.all([
       Submission.countDocuments(query),
-      Submission.countDocuments({
-        ...baseQueryNoStatus,
-        status: { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] },
-      }),
-      Submission.countDocuments({
-        ...baseQueryNoStatus,
-        status: "Draft",
-      }),
-      Submission.countDocuments({
-        ...baseQueryNoStatus,
-        status: { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] },
-        $or: [{ isViewed: false }, { isViewed: { $exists: false } }],
-      }),
-      Submission.countDocuments({
-        ...baseQueryNoStatus,
-        status: { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] },
-        isViewed: true,
-      }),
+      Submission.countDocuments(baseQueryNoStatus),
+      Submission.countDocuments(
+        buildAndQuery([
+          ...baseConditions,
+          {
+            status: { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] },
+            submissionReference: { $not: /^DFT-/ },
+          },
+        ])
+      ),
+      Submission.countDocuments(
+        buildAndQuery([
+          ...baseConditions,
+          { status: "Draft" },
+        ])
+      ),
+      Submission.countDocuments(
+        buildAndQuery([
+          ...baseConditions,
+          { $or: [{ isViewed: false }, { isViewed: { $exists: false } }] },
+        ])
+      ),
+      Submission.countDocuments(
+        buildAndQuery([
+          ...baseConditions,
+          { isViewed: true },
+        ])
+      ),
     ]);
 
     const totalPages = Math.ceil(totalCount / limit) || 1;
@@ -449,16 +446,15 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    const editRequestedCount = await Submission.countDocuments({
-      ...baseQueryNoStatus,
-      editRequested: true,
-    });
+    const editRequestedCount = await Submission.countDocuments(
+      buildAndQuery([...baseConditions, { editRequested: true }])
+    );
 
     return NextResponse.json({
       success: true,
       data: formatted,
       counts: {
-        all: totalCount,
+        all: allCount,
         submitted: submittedCount,
         draft: draftCount,
         unseen: unseenCount,

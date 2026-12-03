@@ -1444,6 +1444,7 @@ function SubmissionsContent() {
         <button
           type="button"
           onClick={() => {
+            setStatus("All Statuses");
             setReviewFilter(reviewFilter === "unseen" ? "all" : "unseen");
             setPage(1);
           }}
@@ -1465,6 +1466,7 @@ function SubmissionsContent() {
         <button
           type="button"
           onClick={() => {
+            setStatus("All Statuses");
             setReviewFilter(reviewFilter === "seen" ? "all" : "seen");
             setPage(1);
           }}
