@@ -117,8 +117,7 @@ export async function POST(request: NextRequest) {
       effectiveFormSlug === "consultant" ||
       effectiveFormSlug === "consultor" ||
       effectiveFormSlug === "form3" ||
-      effectiveFormSlug === "form-3" ||
-      questionnaireData?.participantCategory === "Consultant";
+      effectiveFormSlug === "form-3";
 
     const effectiveEmail = String(
       contactOfficer?.email ||

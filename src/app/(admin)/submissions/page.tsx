@@ -139,13 +139,15 @@ const isConsultantSubmission = (s?: {
   questionnaireData?: any;
 } | null): boolean => {
   if (!s) return false;
+  const refLower = (s.ref || "").toLowerCase();
+  if (refLower.startsWith("rda-icdp-")) return false;
   const slug = (s.formSlug || "").toLowerCase();
   return Boolean(
-    s.formId === "RDA-CONSULTANT-Q" ||
+    refLower.startsWith("consultant-") ||
+      s.formId === "RDA-CONSULTANT-Q" ||
       ["consultant", "consultor", "form3", "form-3"].includes(slug) ||
       s.category === "Consultant" ||
-      s.questionnaireData?.participantCategory === "Consultant" ||
-      s.ref?.toLowerCase().startsWith("consultant-")
+      s.questionnaireData?.participantCategory === "Consultant"
   );
 };
 
@@ -157,13 +159,15 @@ const isSupplierSubmission = (s?: {
   questionnaireData?: any;
 } | null): boolean => {
   if (!s) return false;
+  const refLower = (s.ref || "").toLowerCase();
+  if (refLower.startsWith("rda-icdp-")) return false;
   const slug = (s.formSlug || "").toLowerCase();
   return Boolean(
-    s.formId === "RDA-SUPPLIER-Q" ||
+    refLower.startsWith("supplier-") ||
+      s.formId === "RDA-SUPPLIER-Q" ||
       slug === "supplier" ||
       s.category === "Supplier" ||
-      s.questionnaireData?.participantCategory === "Supplier" ||
-      s.ref?.toLowerCase().startsWith("supplier-")
+      s.questionnaireData?.participantCategory === "Supplier"
   );
 };
 

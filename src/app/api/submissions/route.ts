@@ -128,7 +128,11 @@ export async function GET(request: NextRequest) {
 
     const excludeForm = searchParams.get("excludeForm");
     if (excludeForm === "supplier") {
-      query.formId = { $ne: "RDA-SUPPLIER-Q" };
+      // Keep Form 1 (RDA-ICDP-*) records even if category is Supplier; exclude only genuine Form 2 (Supplier- / non-Form-1 RDA-SUPPLIER-Q)
+      query.$nor = [
+        { submissionReference: /^Supplier-/i },
+        { formId: "RDA-SUPPLIER-Q", submissionReference: { $not: /^RDA-ICDP-/i } },
+      ];
     }
 
     // Specific Form Filter
@@ -337,7 +341,10 @@ export async function GET(request: NextRequest) {
     delete baseQueryNoStatus.$or;
 
     if (excludeForm === "supplier") {
-      baseQueryNoStatus.formId = { $ne: "RDA-SUPPLIER-Q" };
+      baseQueryNoStatus.$nor = [
+        { submissionReference: /^Supplier-/i },
+        { formId: "RDA-SUPPLIER-Q", submissionReference: { $not: /^RDA-ICDP-/i } },
+      ];
     }
 
     if (formFilter && formFilter !== "ALL") {

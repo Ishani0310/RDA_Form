@@ -277,10 +277,9 @@ export async function saveOrUpdateDraft(
     String(payload.formSlug || "").trim().toLowerCase() === "supplier";
   const isConsultantForm =
     payload.formId === "RDA-CONSULTANT-Q" ||
-    ["consultant", "consultor", "form3", "form-3"].includes(String(payload.formSlug || "").trim().toLowerCase()) ||
-    qData.participantCategory === "Consultant";
+    ["consultant", "consultor", "form3", "form-3"].includes(String(payload.formSlug || "").trim().toLowerCase());
   const isForm2OrForm3 = isSupplierForm || isConsultantForm;
-  const formScopeFilter = getFormScopeFilter(payload.formId, payload.formSlug, qData.participantCategory);
+  const formScopeFilter = getFormScopeFilter(payload.formId, payload.formSlug);
 
   const rawReg = (payload.registrationNumber || qData.ictadRegistrationNumber || "").trim();
   const candidateEmailHint = (
@@ -1173,18 +1172,20 @@ export async function submitFinalDeclaration(
     ? latestQuestionnaireData
     : (submission.questionnaireData as Record<string, any>)) || {};
 
+  const isForm1Ref = /^RDA-ICDP-/i.test(submission.submissionReference || "");
   const isSupplierForm =
-    targetFormCode === "RDA-SUPPLIER-Q" ||
-    submission.formSlug === "supplier" ||
-    rawQ.participantCategory === "Supplier";
+    !isForm1Ref &&
+    (targetFormCode === "RDA-SUPPLIER-Q" ||
+      submission.formSlug === "supplier" ||
+      /^Supplier-/i.test(submission.submissionReference || ""));
   const isConsultantForm =
-    targetFormCode === "RDA-CONSULTANT-Q" ||
-    ["consultant", "consultor", "form3", "form-3"].includes(String(submission.formSlug || "").toLowerCase()) ||
-    rawQ.participantCategory === "Consultant";
+    !isForm1Ref &&
+    (targetFormCode === "RDA-CONSULTANT-Q" ||
+      ["consultant", "consultor", "form3", "form-3"].includes(String(submission.formSlug || "").toLowerCase()) ||
+      /^Consultant-/i.test(submission.submissionReference || ""));
   const formScopeFilter = getFormScopeFilter(
     isSupplierForm ? "RDA-SUPPLIER-Q" : isConsultantForm ? "RDA-CONSULTANT-Q" : targetFormCode,
-    submission.formSlug,
-    rawQ.participantCategory
+    submission.formSlug
   );
 
   if (rawQ && Object.keys(rawQ).length > 0) {
@@ -1491,7 +1492,7 @@ export async function submitDirectDeclaration(
     targetFormSlug === "consultant" ||
     targetFormSlug === "consultor" ||
     targetFormSlug === "form3" ||
-    normalizedQ.participantCategory === "Consultant";
+    targetFormSlug === "form-3";
 
   if (isNewForm2) {
     if (normalizedQ.organizationName) businessName = normalizedQ.organizationName.trim();

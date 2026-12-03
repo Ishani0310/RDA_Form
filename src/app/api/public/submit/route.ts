@@ -128,8 +128,7 @@ export async function POST(request: NextRequest) {
         targetFormSlug === "consultant" ||
         targetFormSlug === "consultor" ||
         targetFormSlug === "form3" ||
-        targetFormSlug === "form-3" ||
-        latestQData?.participantCategory === "Consultant";
+        targetFormSlug === "form-3";
 
       const draftLookupConditions: any[] = [];
       if (referenceFromBody) {

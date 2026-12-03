@@ -1057,9 +1057,14 @@ function ConsultantRegistryContent() {
       )}
 
       {/* ========================================================= */}
-      {/* FULL-PAGE CONSULTANT FORM 03 EDITOR MODAL */}
+      {/* FULL-PAGE CONSULTANT EDITOR MODAL (routes Form 1 vs Form 3 accurately) */}
       {/* ========================================================= */}
-      {recordToEdit && (
+      {recordToEdit && (() => {
+        const isForm1Record = Boolean(recordToEdit.ref?.toLowerCase().startsWith("rda-icdp-"));
+        const editBasePath = isForm1Record ? "/register" : "/register/consultant";
+        const editTabUrl = `${editBasePath}?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true`;
+        const editEmbedUrl = `${editTabUrl}&embed=true`;
+        return (
         <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col w-screen h-screen animate-fadeIn">
           <div className="bg-[#0b1f3a] border-b border-blue-900/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 shadow-md">
             <div className="flex items-center gap-3 min-w-0">
@@ -1083,14 +1088,14 @@ function ConsultantRegistryContent() {
                   {recordToEdit.contractor || recordToEdit.questionnaireData?.organizationName || "Consultant"}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-800 text-blue-100 border border-blue-700">
-                  Form 03 &bull; Consultant
+                  {isForm1Record ? "Public Form 1" : "Form 03 • Consultant"}
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <a
-                href={`/register/consultant?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true`}
+                href={editTabUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-3 py-1.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
@@ -1115,13 +1120,14 @@ function ConsultantRegistryContent() {
 
           <div className="flex-1 w-full h-full bg-slate-100 relative overflow-hidden">
             <iframe
-              src={`/register/consultant?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true&embed=true`}
+              src={editEmbedUrl}
               className="w-full h-full border-0"
               title={`Edit Consultant ${recordToEdit.ref}`}
             />
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================= */}
       {/* DELETE CONFIRMATION MODAL */}

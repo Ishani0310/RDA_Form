@@ -599,12 +599,16 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
                   {selectedNotification.type === "DRAFT" && selectedNotification.reference && (
                     <button
                       onClick={() => {
+                        const refLower = selectedNotification.reference!.toLowerCase();
+                        const isForm1Ref = refLower.startsWith("rda-icdp-");
                         const isConsultantRef =
-                          selectedNotification.reference!.toLowerCase().startsWith("consultant-") ||
-                          selectedNotification.link?.startsWith("/consultants");
+                          !isForm1Ref &&
+                          (refLower.startsWith("consultant-") ||
+                            selectedNotification.link?.startsWith("/consultants"));
                         const isSupplierRef =
-                          selectedNotification.reference!.toLowerCase().startsWith("supplier-") ||
-                          selectedNotification.link?.startsWith("/supplier-submissions");
+                          !isForm1Ref &&
+                          (refLower.startsWith("supplier-") ||
+                            selectedNotification.link?.startsWith("/supplier-submissions"));
                         const baseForm = isConsultantRef
                           ? "/register/consultant"
                           : isSupplierRef

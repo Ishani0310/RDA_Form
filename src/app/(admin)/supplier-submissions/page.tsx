@@ -591,7 +591,11 @@ function SupplierSubmissionsContent() {
                             type="button"
                             onClick={() => setRecordToEdit(s)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 rounded-lg transition-colors cursor-pointer"
-                            title="Edit Supplier Submission in Form 02"
+                            title={
+                              s.ref?.toLowerCase().startsWith("rda-icdp-")
+                                ? "Edit Supplier Submission in Form 01"
+                                : "Edit Supplier Submission in Form 02"
+                            }
                           >
                             <Pencil className="w-3.5 h-3.5 text-amber-700" />
                             <span>Edit</span>
@@ -821,10 +825,18 @@ function SupplierSubmissionsContent() {
                     setRecordToEdit(target);
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition-all shadow-xs cursor-pointer"
-                  title="Edit this supplier submission in Form 02"
+                  title={
+                    selectedRecord.ref?.toLowerCase().startsWith("rda-icdp-")
+                      ? "Edit this supplier submission in Form 01"
+                      : "Edit this supplier submission in Form 02"
+                  }
                 >
                   <Pencil className="w-3.5 h-3.5" />
-                  <span>Edit in Form 02</span>
+                  <span>
+                    {selectedRecord.ref?.toLowerCase().startsWith("rda-icdp-")
+                      ? "Edit in Form 01"
+                      : "Edit in Form 02"}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -856,8 +868,13 @@ function SupplierSubmissionsContent() {
         </div>
       )}
 
-      {/* Full-Page Supplier Form 02 Editor Modal */}
-      {recordToEdit && (
+      {/* Full-Page Supplier Editor Modal (routes Form 1 vs Form 2 accurately) */}
+      {recordToEdit && (() => {
+        const isForm1Record = Boolean(recordToEdit.ref?.toLowerCase().startsWith("rda-icdp-"));
+        const editBasePath = isForm1Record ? "/register" : "/register/supplier";
+        const editTabUrl = `${editBasePath}?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true`;
+        const editEmbedUrl = `${editTabUrl}&embed=true`;
+        return (
         <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col w-screen h-screen animate-fadeIn">
           <div className="bg-[#0b1f3a] border-b border-blue-900/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 shadow-md">
             <div className="flex items-center gap-3 min-w-0">
@@ -880,15 +897,19 @@ function SupplierSubmissionsContent() {
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-blue-950">
                   {recordToEdit.contractor || recordToEdit.questionnaireData?.organizationName || "Supplier"}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-700 text-purple-100 border border-purple-500">
-                  Form 02 &bull; Supplier
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                  isForm1Record
+                    ? "bg-blue-800 text-blue-100 border-blue-700"
+                    : "bg-purple-700 text-purple-100 border-purple-500"
+                }`}>
+                  {isForm1Record ? "Public Form 1" : "Form 02 • Supplier"}
                 </span>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <a
-                href={`/register/supplier?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true`}
+                href={editTabUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-3 py-1.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
@@ -913,13 +934,14 @@ function SupplierSubmissionsContent() {
 
           <div className="flex-1 w-full h-full bg-slate-100 relative overflow-hidden">
             <iframe
-              src={`/register/supplier?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true&embed=true`}
+              src={editEmbedUrl}
               className="w-full h-full border-0"
               title={`Edit Supplier ${recordToEdit.ref}`}
             />
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Delete Confirmation Modal */}
       {deleteCandidate && (
