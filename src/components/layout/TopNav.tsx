@@ -602,7 +602,14 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
                         const isConsultantRef =
                           selectedNotification.reference!.toLowerCase().startsWith("consultant-") ||
                           selectedNotification.link?.startsWith("/consultants");
-                        const baseForm = isConsultantRef ? "/register/consultant" : "/register";
+                        const isSupplierRef =
+                          selectedNotification.reference!.toLowerCase().startsWith("supplier-") ||
+                          selectedNotification.link?.startsWith("/supplier-submissions");
+                        const baseForm = isConsultantRef
+                          ? "/register/consultant"
+                          : isSupplierRef
+                          ? "/register/supplier"
+                          : "/register";
                         window.open(
                           `${baseForm}?ref=${encodeURIComponent(
                             selectedNotification.reference!

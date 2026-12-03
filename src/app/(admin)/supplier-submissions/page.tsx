@@ -23,6 +23,8 @@ import {
   Download,
   FileDown,
   Trash2,
+  Pencil,
+  ArrowLeft,
 } from "lucide-react";
 import {
   generateSingleSupplierPdfHtml,
@@ -80,6 +82,7 @@ function SupplierSubmissionsContent() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
   const [selectedRecord, setSelectedRecord] = useState<SupplierSubmissionRecord | null>(null);
+  const [recordToEdit, setRecordToEdit] = useState<SupplierSubmissionRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<SupplierSubmissionRecord | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
 
@@ -586,6 +589,15 @@ function SupplierSubmissionsContent() {
                           </button>
                           <button
                             type="button"
+                            onClick={() => setRecordToEdit(s)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-200/70 rounded-lg transition-colors cursor-pointer"
+                            title="Edit Supplier Submission in Form 02"
+                          >
+                            <Pencil className="w-3.5 h-3.5 text-amber-700" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setDeleteCandidate(s)}
                             className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
                             title="Delete Supplier Record"
@@ -800,7 +812,20 @@ function SupplierSubmissionsContent() {
                 <span>Delete Record</span>
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = selectedRecord;
+                    setSelectedRecord(null);
+                    setRecordToEdit(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-amber-500 hover:bg-amber-600 rounded-xl transition-all shadow-xs cursor-pointer"
+                  title="Edit this supplier submission in Form 02"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit in Form 02</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleDownloadSingleSupplierPdf(selectedRecord)}
@@ -827,6 +852,71 @@ function SupplierSubmissionsContent() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Page Supplier Form 02 Editor Modal */}
+      {recordToEdit && (
+        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col w-screen h-screen animate-fadeIn">
+          <div className="bg-[#0b1f3a] border-b border-blue-900/60 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 shrink-0 shadow-md">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordToEdit(null);
+                  fetchRecords();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition-all cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back to Suppliers</span>
+              </button>
+              <div className="h-5 w-px bg-white/20 hidden sm:block" />
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <span className="font-extrabold text-sm sm:text-base text-white truncate">
+                  Edit Official Submission: <span className="font-mono text-amber-300">{recordToEdit.ref}</span>
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-400 text-blue-950">
+                  {recordToEdit.contractor || recordToEdit.questionnaireData?.organizationName || "Supplier"}
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-700 text-purple-100 border border-purple-500">
+                  Form 02 &bull; Supplier
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={`/register/supplier?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 text-xs font-bold text-white bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
+                title="Open in separate tab"
+              >
+                <span className="hidden md:inline">Open in Tab</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setRecordToEdit(null);
+                  fetchRecords();
+                }}
+                className="p-1.5 text-white/70 hover:text-white hover:bg-white/10 rounded-xl transition-colors cursor-pointer"
+                title="Close and Return to Supplier Submissions"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 w-full h-full bg-slate-100 relative overflow-hidden">
+            <iframe
+              src={`/register/supplier?ref=${encodeURIComponent(recordToEdit.ref)}&admin=true&embed=true`}
+              className="w-full h-full border-0"
+              title={`Edit Supplier ${recordToEdit.ref}`}
+            />
           </div>
         </div>
       )}

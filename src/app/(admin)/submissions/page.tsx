@@ -149,11 +149,33 @@ const isConsultantSubmission = (s?: {
   );
 };
 
+const isSupplierSubmission = (s?: {
+  ref?: string;
+  formId?: string;
+  formSlug?: string;
+  category?: string;
+  questionnaireData?: any;
+} | null): boolean => {
+  if (!s) return false;
+  const slug = (s.formSlug || "").toLowerCase();
+  return Boolean(
+    s.formId === "RDA-SUPPLIER-Q" ||
+      slug === "supplier" ||
+      s.category === "Supplier" ||
+      s.questionnaireData?.participantCategory === "Supplier" ||
+      s.ref?.toLowerCase().startsWith("supplier-")
+  );
+};
+
 const getSubmissionFormUrl = (
   s: { ref: string; formId?: string; formSlug?: string; category?: string; questionnaireData?: any },
   params: { admin?: boolean; embed?: boolean } = {}
 ): string => {
-  const basePath = isConsultantSubmission(s) ? "/register/consultant" : "/register";
+  const basePath = isConsultantSubmission(s)
+    ? "/register/consultant"
+    : isSupplierSubmission(s)
+    ? "/register/supplier"
+    : "/register";
   const query = new URLSearchParams({ ref: s.ref });
   if (params.admin) query.set("admin", "true");
   if (params.embed) query.set("embed", "true");
@@ -1822,7 +1844,13 @@ function SubmissionsContent() {
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold text-purple-900 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200/60 transition-all"
-                            title={isConsultantSubmission(s) ? "Open / Resume Consultant Form 03" : "Open / Resume Contractor Form"}
+                            title={
+                              isConsultantSubmission(s)
+                                ? "Open / Resume Consultant Form 03"
+                                : isSupplierSubmission(s)
+                                ? "Open / Resume Supplier Form 02"
+                                : "Open / Resume Contractor Form"
+                            }
                           >
                             <FileText className="w-3.5 h-3.5 text-purple-700" />
                             <span>Form</span>
@@ -2746,7 +2774,14 @@ function SubmissionsContent() {
                     title="Open live form for editing"
                   >
                     <FileText className="w-4 h-4 text-purple-700" />
-                    <span>{isConsultantSubmission(selectedSub) ? "Open Consultant Form" : "Open Contractor Form"} &rarr;</span>
+                    <span>
+                      {isConsultantSubmission(selectedSub)
+                        ? "Open Consultant Form"
+                        : isSupplierSubmission(selectedSub)
+                        ? "Open Supplier Form"
+                        : "Open Contractor Form"}{" "}
+                      &rarr;
+                    </span>
                   </a>
                 )}
                 <button
@@ -2869,7 +2904,11 @@ function SubmissionsContent() {
                   {subToEdit.contractor || "Contractor"}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-800 text-blue-100 border border-blue-700">
-                  {isConsultantSubmission(subToEdit) ? "Form 03 • Consultant" : "Public Form 1"}
+                  {isConsultantSubmission(subToEdit)
+                    ? "Form 03 • Consultant"
+                    : isSupplierSubmission(subToEdit)
+                    ? "Form 02 • Supplier"
+                    : "Public Form 1"}
                 </span>
               </div>
             </div>

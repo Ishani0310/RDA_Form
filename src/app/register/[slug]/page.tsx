@@ -28,8 +28,14 @@ import {
   Trash2,
   MapPin,
   Clock,
+  Save,
+  Download,
 } from "lucide-react";
 import Link from "next/link";
+import {
+  generateSingleSupplierPdfHtml,
+  openPdfWindow,
+} from "@/lib/registry-pdf-helpers";
 import { IQuestionnaireData, IFormSection, IFormQuestion } from "@/types/questionnaire";
 import {
   SUPPLIER_MATERIALS,
@@ -534,6 +540,15 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
   const lastSavedJsonRef = useRef<string>("");
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Admin Live Edit Mode state (verified server-side via officer session)
+  const [isAdminEditMode, setIsAdminEditMode] = useState<boolean>(false);
+  const [isEmbedMode, setIsEmbedMode] = useState<boolean>(false);
+  const [adminTargetRef, setAdminTargetRef] = useState<string>("");
+  const [submissionStatus, setSubmissionStatus] = useState<string>("Draft");
+  const [adminSaving, setAdminSaving] = useState<boolean>(false);
+  const [adminSaveSuccess, setAdminSaveSuccess] = useState<string | null>(null);
+  const [adminErrorMsg, setAdminErrorMsg] = useState<string | null>(null);
+
   // Submission state
   const [submitting, setSubmitting] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -561,10 +576,11 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
         if (d.success && d.questionnaire) {
           setQuestionnaire(d.questionnaire);
 
-          // Check URL token/ref or localStorage for an active unsubmitted draft
+          // Check URL token/ref or localStorage for an active unsubmitted draft or Admin Edit record
           try {
             const params = new URLSearchParams(window.location.search);
-            const urlToken = (params.get("token") || params.get("ref") || "").trim();
+            const urlToken = (params.get("token") || params.get("ref") || params.get("reference") || "").trim();
+            setIsEmbedMode(params.get("embed") === "true");
             const storedRaw = window.localStorage.getItem(storageKey);
             const storedParsed = storedRaw ? JSON.parse(storedRaw) : null;
             const resumeCandidate = urlToken || storedParsed?.token || "";
@@ -573,11 +589,12 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
               isRestoringRef.current = true;
               const draftRes = await fetch(`/api/public/draft?token=${encodeURIComponent(resumeCandidate)}`);
               const draftJson = await draftRes.json();
-              if (draftRes.ok && draftJson.success && draftJson.draft && draftJson.draft.status === "Draft") {
+              const adminVerified = Boolean(draftJson?.draft?.isAdminVerified);
+              if (draftRes.ok && draftJson.success && draftJson.draft && (adminVerified || draftJson.draft.status === "Draft")) {
                 const dq = draftJson.draft.questionnaireData || {};
                 const dsup = dq.supplierDetails || {};
                 const restoredForm = {
-                  organizationName: dq.organizationName || dsup.companyName || "",
+                  organizationName: dq.organizationName || dsup.companyName || draftJson.draft.contractor?.businessName || "",
                   contactNumber: dq.contactNumber || draftJson.draft.contractor?.contactOfficer?.phone || "",
                   email: dq.email || draftJson.draft.contractor?.contactOfficer?.email || "",
                   locationAddress: dq.locationAddress || dsup.locationAddress || "",
@@ -589,7 +606,7 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
                     Array.isArray(dq.mattersForDiscussionList) && dq.mattersForDiscussionList.length > 0
                       ? dq.mattersForDiscussionList
                       : [""],
-                  supplierType: dq.supplierType || "",
+                  supplierType: dq.supplierType || dsup.supplierType || "",
                   materialsSupplied: Array.isArray(dq.materialsSupplied)
                     ? dq.materialsSupplied
                     : Array.isArray(dsup.materialsSupplied)
@@ -622,15 +639,23 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
                 setFormData(restoredForm);
                 setSupplierMaterialsOtherList(restoredOthers.length > 0 ? restoredOthers : [""]);
 
-                const tok = draftJson.draft.resumeToken || resumeCandidate;
-                const ref = draftJson.draft.submissionReference || "";
+                const tok = draftJson.draft.resumeToken || (adminVerified ? "" : resumeCandidate);
+                const ref = draftJson.draft.submissionReference || urlToken || "";
                 draftTokenRef.current = tok;
                 draftRefRef.current = ref;
                 setDraftToken(tok);
                 setDraftRef(ref);
-                setAutoSaveStatus("saved");
-                setLastSavedTime(new Date());
-              } else if (storedRaw) {
+                setSubmissionStatus(draftJson.draft.status || "Draft");
+
+                if (adminVerified) {
+                  setIsAdminEditMode(true);
+                  setAdminTargetRef(ref);
+                  setAutoSaveStatus("idle");
+                } else {
+                  setAutoSaveStatus("saved");
+                  setLastSavedTime(new Date());
+                }
+              } else if (storedRaw && !urlToken) {
                 window.localStorage.removeItem(storageKey);
               }
             }
@@ -855,7 +880,7 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
 
   // Background auto-save draft handler
   const performDraftSave = useCallback(async () => {
-    if (isSubmittingRef.current || isRestoringRef.current || submissionSuccess) return;
+    if (isAdminEditMode || isSubmittingRef.current || isRestoringRef.current || submissionSuccess) return;
     const cleanOrg = (formData.organizationName || "").trim();
     const cleanEmail = (formData.email || "").trim().toLowerCase();
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
@@ -926,11 +951,11 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
     } finally {
       isSavingRef.current = false;
     }
-  }, [formData, supplierMaterialsOtherList, emailUniqueError, submissionSuccess, buildSupplierPayload, storageKey]);
+  }, [formData, supplierMaterialsOtherList, emailUniqueError, submissionSuccess, isAdminEditMode, buildSupplierPayload, storageKey]);
 
-  // Debounced auto-save when user starts filling Form 2
+  // Debounced auto-save when user starts filling Form 2 (disabled in Admin Edit Mode)
   useEffect(() => {
-    if (loading || !questionnaire || submissionSuccess || isRestoringRef.current || isSubmittingRef.current) {
+    if (isAdminEditMode || loading || !questionnaire || submissionSuccess || isRestoringRef.current || isSubmittingRef.current) {
       return;
     }
 
@@ -962,10 +987,11 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [formData, supplierMaterialsOtherList, loading, questionnaire, submissionSuccess, performDraftSave]);
+  }, [formData, supplierMaterialsOtherList, loading, questionnaire, submissionSuccess, isAdminEditMode, performDraftSave]);
 
   // Real-time unique email check on blur
   const handleEmailBlur = async () => {
+    if (isAdminEditMode) return;
     const rawEmail = (formData.email || "").trim().toLowerCase();
     if (!rawEmail) return;
 
@@ -1088,9 +1114,87 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
     return Object.keys(errors).length === 0 && !emailUniqueError;
   };
 
+  const handleAdminSave = async () => {
+    setAdminErrorMsg(null);
+    setAdminSaveSuccess(null);
+    if (!validate()) return;
+
+    setAdminSaving(true);
+    try {
+      const { cleanedEquipmentList: _unused, ...builtPayload } = buildSupplierPayload();
+      const targetRef = adminTargetRef || draftRefRef.current;
+      if (!targetRef) {
+        throw new Error("Missing submission reference number for admin update.");
+      }
+
+      const fullQData = {
+        ...builtPayload.questionnaireData,
+        supplierType: (formData.supplierType || "Material").trim(),
+      };
+
+      const res = await fetch("/api/submissions", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ref: targetRef,
+          updates: {
+            organizationName: builtPayload.businessName,
+            contactNumber: fullQData.contactNumber,
+            email: fullQData.email,
+            provincialOffice: builtPayload.province,
+            participantCategory: "Supplier",
+            supplierDetails: fullQData.supplierDetails,
+            mattersForDiscussion: (fullQData.mattersForDiscussionList || []).join("\n"),
+            questionnaireData: fullQData,
+          },
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to update supplier registration.");
+      }
+
+      setAdminSaveSuccess(
+        `Changes saved to official Supplier Registry successfully! Reference: ${targetRef}.`
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (err: any) {
+      setAdminErrorMsg(err.message || "Failed to save supplier changes.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setAdminSaving(false);
+    }
+  };
+
+  const handleDownloadAdminPdf = () => {
+    const { cleanedEquipmentList: _unused, ...builtPayload } = buildSupplierPayload();
+    const html = generateSingleSupplierPdfHtml({
+      id: adminTargetRef || "supplier",
+      ref: adminTargetRef || draftRefRef.current || "Supplier-Form",
+      contractor: builtPayload.businessName || "Supplier",
+      regNo: "N/A",
+      grade: "Supplier",
+      submissionType: "Annual_Capacity_Declaration",
+      provincialOffice: builtPayload.province || "Western Province",
+      status: submissionStatus,
+      category: "Supplier",
+      supplierType: formData.supplierType || "Material",
+      questionnaireData: {
+        ...builtPayload.questionnaireData,
+        supplierType: (formData.supplierType || "Material").trim(),
+      } as any,
+    });
+    openPdfWindow(html, `RDA_Supplier_${adminTargetRef || "Form"}`);
+  };
+
   // Submit form
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAdminEditMode) {
+      await handleAdminSave();
+      return;
+    }
     if (!validate()) return;
 
     if (debounceTimerRef.current) {
@@ -1472,7 +1576,70 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
         </div>
       )}
 
-      <div className={`max-w-3xl mx-auto space-y-6 ${lang === "si" ? "lang-si font-sinhala" : lang === "ta" ? "lang-ta font-tamil" : ""}`}>
+      <div className={`${isEmbedMode ? "max-w-5xl" : "max-w-3xl"} mx-auto space-y-6 ${lang === "si" ? "lang-si font-sinhala" : lang === "ta" ? "lang-ta font-tamil" : ""}`}>
+        {/* Administrator Edit Mode Top Action Bar */}
+        {isAdminEditMode && (
+          <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-lg border border-blue-700/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-400 text-blue-950 flex items-center justify-center font-bold shrink-0 shadow-xs">
+                <ShieldCheck className="w-5 h-5 text-blue-950" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-extrabold text-sm sm:text-base text-white">
+                    Administrator Edit Mode
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-400 text-blue-950">
+                    Form 02 &bull; Supplier
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-white/10 text-blue-200 border border-white/20">
+                    Status: {submissionStatus}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-amber-400/20 text-amber-200 border border-amber-400/30">
+                    Manual Save Only
+                  </span>
+                </div>
+                <p className="text-xs text-blue-200 truncate">
+                  Editing official Supplier record: <strong className="font-mono text-white">{adminTargetRef || draftRef || "Filing"}</strong> &bull; Changes save directly to the Supplier Registry.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={handleDownloadAdminPdf}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition-all cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAdminSave}
+                disabled={adminSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 font-extrabold text-xs shadow-md transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {adminSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>{adminSaving ? "Saving..." : "Save Changes"}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {adminSaveSuccess && (
+          <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-900 text-xs flex items-start gap-2.5 shadow-sm font-semibold">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span>{adminSaveSuccess}</span>
+          </div>
+        )}
+
+        {adminErrorMsg && (
+          <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs flex items-start gap-2.5 shadow-sm font-semibold">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <span>{adminErrorMsg}</span>
+          </div>
+        )}
+
         {/* Top Government Letterhead Bar with Language Switcher */}
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-2 text-left">
@@ -2493,13 +2660,18 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
 
             <button
               type="submit"
-              disabled={submitting || checkingEmail}
+              disabled={submitting || adminSaving || checkingEmail}
               className="inline-flex items-center justify-center gap-2 px-7 py-3 text-xs font-bold text-white bg-[#0b1f3a] hover:bg-[#132f54] rounded-xl shadow-md transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 cursor-pointer"
             >
-              {submitting ? (
+              {submitting || adminSaving ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>{t.submittingBtn}</span>
+                  <span>{isAdminEditMode ? "Saving Changes..." : t.submittingBtn}</span>
+                </>
+              ) : isAdminEditMode ? (
+                <>
+                  <Save className="w-4 h-4 text-amber-400" />
+                  <span>Save Changes to Supplier Registry</span>
                 </>
               ) : (
                 <>

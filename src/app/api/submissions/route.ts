@@ -671,6 +671,8 @@ export async function PUT(request: NextRequest) {
           }
           if (updatedQData.supplierDetails?.materialsSupplied?.length) {
             contractor.primarySpeciality = updatedQData.supplierDetails.materialsSupplied.join(", ");
+          } else if (updatedQData.supplierType) {
+            contractor.primarySpeciality = `${updatedQData.supplierType} Supplier`;
           }
         } else if (updatedQData.participantCategory === "Consultant") {
           if (Array.isArray(updatedQData.areasOfSpecialty) && updatedQData.areasOfSpecialty.length > 0) {
