@@ -8,6 +8,8 @@ import {
   Building,
   Database,
   ArrowRight,
+  MapPin,
+  ExternalLink,
 } from "lucide-react";
 
 export const SystemNotices: React.FC = () => {
@@ -41,7 +43,16 @@ export const SystemNotices: React.FC = () => {
         </div>
 
         <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-          <span className="text-slate-400">RDA Head Office</span>
+          <a
+            href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-semibold underline"
+          >
+            <MapPin className="w-3 h-3 shrink-0" />
+            <span>Workshop Location (Map)</span>
+            <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+          </a>
           <span className="text-emerald-700 font-semibold">Scheduled</span>
         </div>
       </div>

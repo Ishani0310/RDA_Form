@@ -810,6 +810,19 @@ export default function ConsultantRegistrationForm() {
                 <span className="text-slate-400 block text-[10.5px]">Workshop Attendance</span>
                 <span className="font-bold text-slate-800">{willParticipate === "Yes" ? "Attending (07 Dec 2026)" : "Not Attending"}</span>
               </div>
+              <div className="sm:col-span-2 pt-1 border-t border-slate-200/60 flex items-center justify-between gap-2">
+                <span className="text-slate-400 text-[10.5px]">Workshop Venue Location</span>
+                <a
+                  href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-bold underline"
+                >
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>Open Location on Google Maps</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
+              </div>
             </div>
           </div>
 
@@ -1059,10 +1072,17 @@ export default function ConsultantRegistrationForm() {
 
         {/* Official Workshop Information & Instructions Accordion (Form 1 Style) */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-xs">
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => setShowWorkshopInfo(!showWorkshopInfo)}
-            className="w-full p-3.5 sm:p-4 bg-slate-50 hover:bg-slate-100/80 transition-colors text-left block"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setShowWorkshopInfo(!showWorkshopInfo);
+              }
+            }}
+            className="w-full p-3.5 sm:p-4 bg-slate-50 hover:bg-slate-100/80 transition-colors text-left block cursor-pointer"
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               {/* Left Column: Icon + Title + Event Details */}
@@ -1080,10 +1100,18 @@ export default function ConsultantRegistrationForm() {
                       <span>07 Dec 2026 (8.30 AM)</span>
                     </span>
                     <span className="text-slate-300 hidden sm:inline">&bull;</span>
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                    <a
+                      href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-1.5 font-bold text-emerald-700 hover:text-emerald-900 underline"
+                      title="Open workshop venue in Google Maps"
+                    >
                       <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                      <span>Waters Edge (The Pavilion), Battaramulla</span>
-                    </span>
+                      <span>Workshop Location (Google Maps)</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" />
+                    </a>
                   </div>
                 </div>
               </div>
@@ -1108,7 +1136,7 @@ export default function ConsultantRegistrationForm() {
                 </div>
               </div>
             </div>
-          </button>
+          </div>
 
           {showWorkshopInfo && (
             <div className="p-3.5 sm:p-6 space-y-4 border-t border-slate-200 bg-white leading-relaxed text-slate-700">
@@ -1140,9 +1168,17 @@ export default function ConsultantRegistrationForm() {
                         <span>07 December 2026 (8.30 AM onwards)</span>
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-slate-600">
+                    <div className="flex items-center gap-2 text-slate-700">
                       <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Waters Edge (The Pavilion), Battaramulla</span>
+                      <a
+                        href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-1"
+                      >
+                        <span>View Workshop Location (Google Maps)</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
                     </div>
                     <div className="pt-1 text-[11px] text-slate-500 border-t border-slate-200">
                       For inquiries: <span className="font-medium text-slate-700">icdprda@gmail.com</span> &bull; Tel: <span className="font-medium text-slate-700">+94 11 288 8888</span>

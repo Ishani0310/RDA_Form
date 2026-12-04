@@ -43,6 +43,7 @@ import {
   Copy,
   Search,
   Download,
+  ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
 import { generateSubmissionHtml } from "@/lib/submission-html";
@@ -2605,6 +2606,19 @@ function RegisterForm() {
               <span className="text-slate-500 font-sans">Workshop Schedule:</span>
               <span className="text-slate-700 font-bold font-sans">07 December 2026 at 8:30 AM</span>
             </div>
+            <div className="flex justify-between items-center gap-2 border-b border-slate-200/60 pb-2">
+              <span className="text-slate-500 font-sans">Workshop Venue:</span>
+              <a
+                href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-900 font-bold font-sans underline"
+              >
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span>View Location on Google Maps</span>
+                <ExternalLink className="w-3 h-3 shrink-0" />
+              </a>
+            </div>
             <div className="flex justify-between">
               <span className="text-slate-500 font-sans">Recorded Timestamp:</span>
               <span className="text-slate-700 font-medium">
@@ -2883,10 +2897,17 @@ function RegisterForm() {
 
       {/* Official Workshop Information & Inquiries Accordion Card */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden text-xs">
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => setShowWorkshopInfo(!showWorkshopInfo)}
-          className="w-full p-3.5 sm:p-4 bg-slate-50 hover:bg-slate-100/80 transition-colors text-left block"
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setShowWorkshopInfo(!showWorkshopInfo);
+            }
+          }}
+          className="w-full p-3.5 sm:p-4 bg-slate-50 hover:bg-slate-100/80 transition-colors text-left block cursor-pointer"
         >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             {/* Left Column: Icon + Title + Event Details */}
@@ -2904,10 +2925,18 @@ function RegisterForm() {
                     <span>07 Dec 2026 (8.30 AM)</span>
                   </span>
                   <span className="text-slate-300 hidden sm:inline">&bull;</span>
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                  <a
+                    href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 font-bold text-emerald-700 hover:text-emerald-900 underline"
+                    title="Open workshop venue in Google Maps"
+                  >
                     <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span>Waters Edge (The Pavilion), Battaramulla</span>
-                  </span>
+                    <span>Workshop Location (Google Maps)</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
                 </div>
               </div>
             </div>
@@ -2930,7 +2959,7 @@ function RegisterForm() {
               </div>
             </div>
           </div>
-        </button>
+        </div>
 
         {showWorkshopInfo && (
           <div className="p-3.5 sm:p-6 space-y-4 border-t border-slate-200 bg-white leading-relaxed text-slate-700">
@@ -2963,7 +2992,16 @@ function RegisterForm() {
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-slate-800 font-semibold">
                       <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                      <strong>Venue:</strong> Waters Edge (The Pavilion), Battaramulla
+                      <strong>Venue:</strong>{" "}
+                      <a
+                        href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-1"
+                      >
+                        <span>View Workshop Location (Google Maps)</span>
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                      </a>
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                       <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
