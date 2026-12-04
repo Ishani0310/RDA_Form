@@ -30,10 +30,12 @@ export const HomeFooter: React.FC = () => {
             {/* Column 1: Organization Identity & Address (5 cols on lg) */}
             <div className="lg:col-span-5 space-y-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-600 p-[2px] shadow-sm flex items-center justify-center shrink-0">
-                  <div className="w-full h-full bg-[#0b1f3a] rounded-[10px] flex items-center justify-center text-amber-400 font-extrabold text-xs tracking-wider">
-                    RDA
-                  </div>
+                <div className="w-11 h-11 rounded-xl bg-white p-1 border-2 border-slate-200 shadow-sm flex items-center justify-center shrink-0">
+                  <img
+                    src="/rda-emblem-black.png"
+                    alt="Road Development Authority Emblem"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <div>
                   <div className="text-[10px] font-bold text-amber-400 uppercase tracking-widest">
@@ -46,6 +48,27 @@ export const HomeFooter: React.FC = () => {
                     Contractor Data Collection System
                   </p>
                 </div>
+              </div>
+
+              {/* Official Agency Logos Strip */}
+              <div className="bg-white rounded-xl p-2.5 flex items-center justify-between gap-3 max-w-md border border-slate-200/20 shadow-sm">
+                <img
+                  src="/ministry-logo.png"
+                  alt="Ministry of Transport and Highways"
+                  className="h-8 w-auto object-contain"
+                />
+                <div className="h-6 w-px bg-slate-200 shrink-0" />
+                <img
+                  src="/rda-logo.png"
+                  alt="Road Development Authority"
+                  className="h-8 w-auto object-contain"
+                />
+                <div className="h-6 w-px bg-slate-200 shrink-0" />
+                <img
+                  src="/icdp-logo.jpg"
+                  alt="ICDP World Bank Funded Project"
+                  className="h-8 w-auto object-contain"
+                />
               </div>
 
               <p className="text-slate-400 leading-relaxed max-w-sm">
@@ -93,8 +116,8 @@ export const HomeFooter: React.FC = () => {
                   </a>
                 </li>
                 <li>
-                  <a href="#preview" className="hover:text-amber-400 transition-colors">
-                    Dashboard Preview
+                  <a href="#infrastructure" className="hover:text-amber-400 transition-colors">
+                    Infrastructure Gallery
                   </a>
                 </li>
               </ul>

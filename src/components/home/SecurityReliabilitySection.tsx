@@ -85,19 +85,19 @@ export const SecurityReliabilitySection: React.FC = () => {
             return (
               <div
                 key={idx}
-                className="bg-slate-50/70 rounded-2xl p-5 sm:p-6 border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition-all flex flex-col justify-between group"
+                className="bg-slate-50/70 rounded-2xl p-5 sm:p-6 border border-slate-200/90 hover:border-blue-900/25 hover:bg-white hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between group"
               >
                 <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-blue-900 shadow-xs">
+                  <div className="flex items-center justify-between gap-2 mb-4">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 group-hover:bg-blue-950 group-hover:text-amber-400 group-hover:border-blue-950 flex items-center justify-center text-blue-900 shadow-2xs transition-colors shrink-0">
                       <Icon className="w-5 h-5" />
                     </div>
-                    <span className="text-[10px] font-bold font-mono text-slate-500 bg-white px-2 py-0.5 rounded border border-slate-200">
+                    <span className="text-[10px] font-bold font-mono text-slate-600 bg-white px-2.5 py-0.5 rounded-full border border-slate-200 whitespace-nowrap">
                       {item.badge}
                     </span>
                   </div>
 
-                  <h3 className="text-base font-bold text-slate-900 mb-2">
+                  <h3 className="text-base font-extrabold text-slate-900 mb-2">
                     {item.title}
                   </h3>
 

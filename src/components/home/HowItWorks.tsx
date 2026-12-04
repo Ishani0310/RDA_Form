@@ -67,31 +67,31 @@ export const HowItWorks: React.FC = () => {
 
         {/* 4-Step Timeline: Horizontal on Desktop, Vertical on Mobile */}
         <div className="relative">
-          {/* Connecting line for desktop */}
-          <div className="hidden lg:block absolute top-12 left-12 right-12 h-0.5 bg-slate-200 z-0" />
+          {/* Connecting gradient line for desktop */}
+          <div className="hidden lg:block absolute top-8 left-16 right-16 h-0.5 bg-gradient-to-r from-blue-900/20 via-amber-400/50 to-emerald-600/20 z-0" />
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8 relative z-10">
-            {steps.map((step, idx) => {
+            {steps.map((step) => {
               const Icon = step.icon;
               return (
                 <div
                   key={step.num}
-                  className="bg-slate-50/70 lg:bg-transparent rounded-2xl p-5 lg:p-0 border lg:border-none border-slate-200 flex flex-col items-start lg:items-center text-left lg:text-center group"
+                  className="bg-slate-50/80 lg:bg-transparent rounded-2xl p-5 lg:p-0 border lg:border-none border-slate-200/90 flex flex-col items-start lg:items-center text-left lg:text-center group"
                 >
                   {/* Step Badge / Icon */}
-                  <div className="w-14 h-14 rounded-2xl bg-white border-2 border-slate-200 group-hover:border-blue-900 shadow-sm flex items-center justify-center mb-4 transition-all relative">
-                    <Icon className="w-6 h-6 text-blue-900" />
-                    <span className="absolute -top-2 -right-2 bg-[#0b1f3a] text-amber-400 text-[10px] font-black font-mono px-1.5 py-0.5 rounded-md border border-amber-400/30">
+                  <div className="w-16 h-16 rounded-2xl bg-white border-2 border-slate-200 group-hover:border-[#0b1f3a] group-hover:shadow-lg group-hover:-translate-y-0.5 shadow-sm flex items-center justify-center mb-4 transition-all duration-200 relative">
+                    <Icon className="w-6 h-6 text-[#0b1f3a]" />
+                    <span className="absolute -top-2 -right-2 bg-gradient-to-br from-[#0b1f3a] to-[#14335e] text-amber-300 text-[10px] font-black font-mono px-2 py-0.5 rounded-md border border-amber-400/40 shadow-xs">
                       {step.num}
                     </span>
                   </div>
 
                   {/* Title & Stage */}
                   <div className="mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5 font-mono">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900/60 block mb-0.5 font-mono">
                       {step.status}
                     </span>
-                    <h3 className="text-lg font-black text-slate-900 tracking-tight">
+                    <h3 className="text-lg font-black text-slate-900 tracking-tight group-hover:text-blue-950 transition-colors">
                       {step.title}
                     </h3>
                   </div>

@@ -11,14 +11,18 @@ import {
 
 export const BottomCtaSection: React.FC = () => {
   return (
-    <section className="py-14 sm:py-20 bg-gradient-to-b from-[#08182e] via-[#0b1f3a] to-[#061426] text-white relative overflow-hidden">
-      {/* Decorative Blueprint Watermark */}
+    <section className="py-16 sm:py-22 bg-[#061426] text-white relative overflow-hidden">
+      {/* Full-Bleed Highway Bridge Background with Navy Institutional Scrim */}
+      <div className="absolute inset-0 z-0 pointer-events-none" aria-hidden="true">
+        <img
+          src="/images/highway-bridge.jpg"
+          alt=""
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#061426]/90 via-[#0b1f3a]/82 to-[#050f1c]/94" />
+      </div>
       <div
-        className="absolute inset-0 opacity-[0.04] pointer-events-none"
-        style={{
-          backgroundImage: `linear-gradient(#fbbf24 1px, transparent 1px), linear-gradient(90deg, #fbbf24 1px, transparent 1px)`,
-          backgroundSize: "40px 40px",
-        }}
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[260px] rounded-full bg-amber-400/15 blur-3xl pointer-events-none z-0"
         aria-hidden="true"
       />
 

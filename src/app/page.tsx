@@ -38,7 +38,7 @@ export default function HomePage() {
         {/* 5. How It Works (4-Step Workflow Timeline) */}
         <HowItWorks />
 
-        {/* 6. Dashboard Preview (Conceptual Administrative Preview) */}
+        {/* 6. National Roads, Highways & Bridges Infrastructure Showcase */}
         <DashboardPreviewSection />
 
         {/* 7. Institutional Security & Reliability Section (6 Pillars) */}

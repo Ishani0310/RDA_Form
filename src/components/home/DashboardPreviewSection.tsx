@@ -2,245 +2,178 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  Building2,
-  Briefcase,
-  Truck,
-  Landmark,
-  Users,
-  FileCheck2,
-  Clock,
-  ArrowRight,
-  ShieldAlert,
-  BarChart3,
-  Layers,
-  Sparkles,
-  PieChart,
-} from "lucide-react";
+import { ArrowRight, MapPin, Compass, Layers, ExternalLink } from "lucide-react";
 
 export const DashboardPreviewSection: React.FC = () => {
-  const previewCards = [
+  const corridors = [
     {
-      title: "Registered Organizations",
-      value: "342",
-      icon: Building2,
-      style: "border-t-blue-900",
-      iconColor: "text-blue-900 bg-blue-50",
+      title: "National Expressways & Divided Highways",
+      tag: "Highways Network",
+      location: "Colombo • Southern • Central Corridors",
+      image: "/images/hero-expressway.jpg",
+      alt: "Modern divided asphalt expressway highway in tropical Sri Lanka",
+      icon: Compass,
+      accent: "text-amber-300",
+      description:
+        "High-capacity multi-lane expressways, interchanges, and Class A & B trunk roads engineered for safe, rapid island-wide freight and passenger transit.",
     },
     {
-      title: "Contractors",
-      value: "218",
-      icon: Briefcase,
-      style: "border-t-indigo-600",
-      iconColor: "text-indigo-700 bg-indigo-50",
+      title: "Major Highway Bridges & River Viaducts",
+      tag: "Bridge Engineering",
+      location: "Island-Wide Crossing Structures",
+      image: "/images/highway-bridge.jpg",
+      alt: "Concrete and steel highway bridge viaduct spanning a Sri Lankan river valley",
+      icon: Layers,
+      accent: "text-sky-300",
+      description:
+        "Prestressed concrete viaducts, steel bridges, and elevated flyovers spanning major river basins and urban corridors built to resilient national standards.",
     },
     {
-      title: "Suppliers",
-      value: "89",
-      icon: Truck,
-      style: "border-t-purple-600",
-      iconColor: "text-purple-700 bg-purple-50",
-    },
-    {
-      title: "Government Officers",
-      value: "35",
-      icon: Landmark,
-      style: "border-t-emerald-600",
-      iconColor: "text-emerald-700 bg-emerald-50",
-    },
-    {
-      title: "Workshop Delegates",
-      value: "412",
-      icon: Users,
-      style: "border-t-cyan-600",
-      iconColor: "text-cyan-700 bg-cyan-50",
-    },
-    {
-      title: "Submitted Registrations",
-      value: "318",
-      icon: FileCheck2,
-      style: "border-t-emerald-600",
-      iconColor: "text-emerald-700 bg-emerald-50",
-    },
-    {
-      title: "Active Drafts",
-      value: "24",
-      icon: Clock,
-      style: "border-t-amber-500",
-      iconColor: "text-amber-700 bg-amber-50",
+      title: "Rural Connectivity & Provincial Roads (ICDP)",
+      tag: "ICDP Development",
+      location: "All 9 Sri Lankan Provinces",
+      image: "/images/rural-road-icdp.jpg",
+      alt: "Newly paved regional asphalt highway winding through Sri Lankan hill country",
+      icon: MapPin,
+      accent: "text-emerald-300",
+      description:
+        "All-weather asphalt surfacing, slope protection, and modern drainage connecting agricultural regions, rural townships, and provincial economic hubs.",
     },
   ];
 
   return (
-    <section id="preview" className="py-14 sm:py-20 bg-slate-50 relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        {/* Header */}
-        <div className="max-w-3xl mx-auto text-center space-y-3 mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100/70 text-blue-900 text-[11px] font-bold uppercase tracking-wider">
-            <BarChart3 className="w-3.5 h-3.5 text-blue-900" />
-            <span>Executive Dashboard Interface</span>
+    <section
+      id="infrastructure"
+      className="py-16 sm:py-22 bg-[#07162b] relative overflow-hidden"
+    >
+      {/* Full-Bleed Expressway Highway Background with Deep Navy Scrim */}
+      <div className="absolute inset-0 z-0 pointer-events-none" aria-hidden="true">
+        <img
+          src="/images/hero-expressway.jpg"
+          alt=""
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#061426]/90 via-[#0b1f3a]/84 to-[#061426]/92" />
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 relative z-10">
+        {/* Section Header */}
+        <div className="max-w-3xl mx-auto text-center space-y-3 mb-12 sm:mb-14">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-amber-300 text-[11px] font-extrabold uppercase tracking-wider border border-white/20 shadow-2xs">
+            <img
+              src="/rda-emblem-black.png"
+              alt="RDA Emblem"
+              className="w-4 h-4 object-contain bg-white rounded-full p-0.5"
+            />
+            <span>Sri Lanka National Infrastructure</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 tracking-tight">
-            Powerful Administrative Oversight
+          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-white tracking-tight">
+            Building Sri Lanka&apos;s Roads, Highways &amp; Bridges
           </h2>
 
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Real-time provincial intelligence, submission tracking and multi-tier
-            compliance metrics at an executive glance.
+          <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+            Supporting accredited civil contractors, asphalt and aggregate suppliers,
+            consultants, and government engineers delivering national road development projects.
           </p>
         </div>
 
-        {/* Dashboard Preview Shell */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xl overflow-hidden">
-          {/* Top Control Bar */}
-          <div className="bg-[#0b1f3a] px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#183659]">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-              <span className="text-xs font-bold text-white tracking-wide uppercase">
-                ICDP Stakeholder Management Dashboard
-              </span>
-              <span className="text-[10px] text-amber-300 font-mono px-2 py-0.5 rounded bg-white/10 border border-white/15">
-                Preview Mode
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className="text-[11px] text-slate-300 font-mono">
-                Illustrative Interface Representation
-              </span>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-xs transition-colors shrink-0"
+        {/* 3 Infrastructure Photography Showcase Cards */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {corridors.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.title}
+                className="bg-white rounded-2xl border border-slate-200/90 shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden flex flex-col group"
               >
-                <span>Access Live Console</span>
-                <ArrowRight className="w-3 h-3 text-amber-400" />
-              </Link>
-            </div>
+                {/* Photo Header */}
+                <div className="relative aspect-[16/10] overflow-hidden bg-slate-900">
+                  <img
+                    src={item.image}
+                    alt={item.alt}
+                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#07162b]/85 via-[#07162b]/15 to-transparent" />
+
+                  <div className="absolute top-3 left-3">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/95 backdrop-blur-md text-[#0b1f3a] text-[10px] font-extrabold shadow-xs">
+                      <Icon className="w-3 h-3 text-blue-900" />
+                      <span>{item.tag}</span>
+                    </span>
+                  </div>
+
+                  <div className="absolute bottom-3 left-4 right-4 text-white">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider block ${item.accent}`}>
+                      {item.location}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Card Copy */}
+                <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between space-y-4">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 leading-snug group-hover:text-blue-900 transition-colors">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed mt-2">
+                      {item.description}
+                    </p>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-blue-900">
+                    <span>Road Development Authority</span>
+                    <Link
+                      href="/register"
+                      className="inline-flex items-center gap-1 text-blue-800 hover:text-amber-600 transition-colors"
+                    >
+                      <span>Register Entity</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Institutional Partner Logos & Direct Registration Banner */}
+        <div className="mt-10 bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6 flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div className="flex flex-wrap items-center justify-center lg:justify-start gap-5 sm:gap-7">
+            <img
+              src="/ministry-logo.png"
+              alt="Ministry of Transport, Highways and Urban Development"
+              className="h-11 sm:h-12 w-auto object-contain"
+            />
+            <div className="hidden sm:block h-9 w-px bg-slate-200" />
+            <img
+              src="/rda-logo.png"
+              alt="Road Development Authority"
+              className="h-11 sm:h-12 w-auto object-contain"
+            />
+            <div className="hidden sm:block h-9 w-px bg-slate-200" />
+            <img
+              src="/icdp-logo.jpg"
+              alt="ICDP World Bank Funded Project"
+              className="h-11 sm:h-12 w-auto object-contain rounded"
+            />
           </div>
 
-          {/* Body: 7 Preview KPI Cards Grid */}
-          <div className="p-4 sm:p-6 space-y-5 bg-slate-50/60">
-            <div>
-              <div className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2.5 flex items-center justify-between">
-                <span>Key Performance Indicators</span>
-                <span className="text-[10px] text-slate-400 font-mono font-normal">
-                  Standardized metrics updated on demand
-                </span>
-              </div>
-
-              {/* 7 Conceptual KPI Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
-                {previewCards.map((card, i) => {
-                  const Icon = card.icon;
-                  return (
-                    <div
-                      key={i}
-                      className={`bg-white rounded-xl p-3 border border-slate-200/90 shadow-xs flex flex-col justify-between h-[105px] border-t-2 ${card.style}`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div
-                          className={`w-6 h-6 rounded-md flex items-center justify-center ${card.iconColor}`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                      </div>
-
-                      <div className="my-auto">
-                        <span className="text-xl font-black text-slate-900 font-mono leading-none block">
-                          {card.value}
-                        </span>
-                      </div>
-
-                      <div className="h-[24px] flex items-center">
-                        <h4 className="text-[10.5px] font-bold text-slate-600 leading-tight line-clamp-2">
-                          {card.title}
-                        </h4>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Middle Preview Row: Category Breakdown & Filing Status */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              {/* Category Breakdown Mockup (7 cols) */}
-              <div className="lg:col-span-7 bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                    <PieChart className="w-3.5 h-3.5 text-blue-900" />
-                    <span>Stakeholder Category Distribution</span>
-                  </span>
-                  <span className="text-[10px] text-slate-400 font-mono">Total: 342</span>
-                </div>
-
-                <div className="space-y-2 text-xs">
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-semibold mb-1 text-[11px]">
-                      <span>Civil & Road Contractors</span>
-                      <span className="font-mono text-slate-900 font-bold">218 (63.7%)</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                      <div className="bg-blue-900 h-2 rounded-full w-[64%]"></div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-semibold mb-1 text-[11px]">
-                      <span>Material & Plant Suppliers</span>
-                      <span className="font-mono text-slate-900 font-bold">89 (26.0%)</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                      <div className="bg-purple-600 h-2 rounded-full w-[26%]"></div>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-slate-700 font-semibold mb-1 text-[11px]">
-                      <span>Government Officers & Agencies</span>
-                      <span className="font-mono text-slate-900 font-bold">35 (10.3%)</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                      <div className="bg-emerald-600 h-2 rounded-full w-[10%]"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Security & Access Box (5 cols) */}
-              <div className="lg:col-span-5 bg-gradient-to-br from-[#0b1f3a] to-[#14325a] text-white p-4 rounded-xl border border-[#1b3e68] shadow-xs flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="w-7 h-7 rounded-lg bg-amber-400/20 text-amber-400 flex items-center justify-center font-bold text-xs">
-                      RBAC
-                    </div>
-                    <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">
-                      Authorized Access Only
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Live system records, contractor financial capacity, and official
-                    workshop delegate rosters are restricted to credentialed RDA
-                    officers and provincial directors.
-                  </p>
-                </div>
-
-                <div className="pt-3 mt-3 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-400 font-mono">
-                    Session Timeout: 8 Hours
-                  </span>
-                  <Link
-                    href="/login"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors"
-                  >
-                    <span>Log in to access records</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </div>
-            </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-extrabold text-slate-950 bg-amber-400 hover:bg-amber-300 rounded-xl shadow-sm transition-all"
+            >
+              <span>Open Stakeholder Form</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-white bg-[#0b1f3a] hover:bg-[#13325b] rounded-xl shadow-sm transition-all"
+            >
+              <span>Access Officer Portal</span>
+              <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
+            </Link>
           </div>
         </div>
       </div>
