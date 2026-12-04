@@ -21,6 +21,7 @@ import {
   extractWorkshopRowData,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
+import { compareOrganizationNamesAsc } from "@/lib/sort-helpers";
 
 interface SubmissionItem {
   id: string;
@@ -114,7 +115,10 @@ export default function ParticipatingHubPage() {
 
   // Download All Participating as Excel
   const handleDownloadExcel = () => {
-    exportWorkshopCsv(participatingSubmissions.map(extractWorkshopRowData), "RDA_Participating_Entities");
+    const sortedRows = participatingSubmissions
+      .map(extractWorkshopRowData)
+      .sort((a, b) => compareOrganizationNamesAsc(a.orgName, b.orgName, a.ref, b.ref));
+    exportWorkshopCsv(sortedRows, "RDA_Participating_Entities");
   };
 
   return (

@@ -6,6 +6,7 @@ import { Submission } from "@/models/Submission";
 import { DraftToken } from "@/models/DraftToken";
 import { recordActivityLog } from "@/lib/audit";
 import { deduplicateDraftSubmissions } from "@/lib/draft-service";
+import { compareOrganizationNamesAsc, compareOrganizationNamesDesc } from "@/lib/sort-helpers";
 
 // Whitelisted CIDA grades from gazetted standards
 const VALID_CIDA_GRADES = [
@@ -80,6 +81,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status") || "";
     const attendance = searchParams.get("attendance") || "";
     const category = searchParams.get("category") || "";
+    const sortBy = (searchParams.get("sort") || "name_asc").trim().toLowerCase();
 
     // 3. Connect to Database
     await connectToDatabase();
@@ -341,8 +343,6 @@ export async function GET(request: NextRequest) {
     const contractors = await Contractor.find(query)
       .select("-__v")
       .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
       .lean();
 
     const contractorIds = contractors.map((c) => c._id);
@@ -444,9 +444,29 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    if (sortBy !== "latest") {
+      formattedContractors.sort((a, b) =>
+        sortBy === "name_desc"
+          ? compareOrganizationNamesDesc(
+              a.businessName,
+              b.businessName,
+              a.registrationNumber,
+              b.registrationNumber
+            )
+          : compareOrganizationNamesAsc(
+              a.businessName,
+              b.businessName,
+              a.registrationNumber,
+              b.registrationNumber
+            )
+      );
+    }
+
+    const paginatedContractors = formattedContractors.slice(skip, skip + limit);
+
     return NextResponse.json({
       success: true,
-      data: formattedContractors,
+      data: paginatedContractors,
       pagination: {
         page,
         limit,

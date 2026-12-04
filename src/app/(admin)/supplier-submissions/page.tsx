@@ -31,6 +31,8 @@ import {
   generateAllSuppliersPdfHtml,
   openPdfWindow,
 } from "@/lib/registry-pdf-helpers";
+import { compareOrganizationNamesAsc, sortRecordsByOption, type SortOrderOption } from "@/lib/sort-helpers";
+import { SortSelectControl } from "@/components/admin/SortSelectControl";
 
 interface SupplierSubmissionRecord {
   id: string;
@@ -94,6 +96,7 @@ function SupplierSubmissionsContent() {
   );
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
+  const [sortBy, setSortBy] = useState<SortOrderOption>("name_asc");
   const [selectedRecord, setSelectedRecord] = useState<SupplierSubmissionRecord | null>(null);
   const [recordToEdit, setRecordToEdit] = useState<SupplierSubmissionRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<SupplierSubmissionRecord | null>(null);
@@ -162,7 +165,7 @@ function SupplierSubmissionsContent() {
 
   // Clean records (filter status + search within selected Form tab)
   const filteredRecords = useMemo(() => {
-    return activeTabRecords.filter((s) => {
+    const filtered = activeTabRecords.filter((s) => {
       if (statusFilter === "DRAFT" && s.status !== "Draft") return false;
       if (statusFilter === "SUBMITTED" && s.status === "Draft") return false;
 
@@ -208,7 +211,14 @@ function SupplierSubmissionsContent() {
 
       return true;
     });
-  }, [activeTabRecords, statusFilter, searchTerm]);
+    return sortRecordsByOption(
+      filtered,
+      sortBy,
+      (s) => s.contractor || s.questionnaireData?.organizationName || s.questionnaireData?.supplierDetails?.companyName || "",
+      (s) => s.ref,
+      (s) => s.updatedAt || s.submittedAt || s.createdAt
+    );
+  }, [activeTabRecords, statusFilter, searchTerm, sortBy]);
 
   // Download as Excel (.csv with UTF-8 BOM)
   const handleDownloadExcel = () => {
@@ -561,23 +571,26 @@ function SupplierSubmissionsContent() {
           </button>
         </div>
 
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search by organization name, contact phone, official email, or reference..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600 focus:bg-white transition-all text-slate-800"
-          />
-          {searchTerm && (
-            <button
-              onClick={() => setSearchTerm("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 font-bold"
-            >
-              ×
-            </button>
-          )}
+        <div className="flex items-center gap-2 flex-1 md:justify-end">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search by organization name, contact phone, official email, or reference..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full pl-9 pr-8 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-600 focus:bg-white transition-all text-slate-800"
+            />
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 font-bold"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          <SortSelectControl value={sortBy} onChange={setSortBy} />
         </div>
       </div>
 

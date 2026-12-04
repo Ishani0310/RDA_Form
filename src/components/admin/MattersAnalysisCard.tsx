@@ -17,6 +17,7 @@ import {
   extractWorkshopRowData,
   exportMattersCsv,
 } from "@/lib/report-helpers";
+import { compareOrganizationNamesAsc } from "@/lib/sort-helpers";
 
 interface MattersAnalysisCardProps {
   records: SubmissionReportRecord[];
@@ -56,7 +57,10 @@ export default function MattersAnalysisCard({
   const [searchTerm, setSearchTerm] = useState("");
 
   const mattersRows = useMemo<WorkshopParticipantRow[]>(() => {
-    return records.map(extractWorkshopRowData).filter((r) => r.matters.length > 0);
+    return records
+      .map(extractWorkshopRowData)
+      .filter((r) => r.matters.length > 0)
+      .sort((a, b) => compareOrganizationNamesAsc(a.orgName, b.orgName, a.ref, b.ref));
   }, [records]);
 
   const categoryCounts = useMemo(() => {

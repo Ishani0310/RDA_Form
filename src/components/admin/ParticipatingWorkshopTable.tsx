@@ -18,6 +18,8 @@ import {
   extractWorkshopRowData,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
+import { sortRecordsByOption, type SortOrderOption } from "@/lib/sort-helpers";
+import { SortSelectControl } from "@/components/admin/SortSelectControl";
 
 interface ParticipatingWorkshopTableProps {
   records: SubmissionReportRecord[];
@@ -57,6 +59,7 @@ export default function ParticipatingWorkshopTable({
 }: ParticipatingWorkshopTableProps) {
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | StakeholderCategory>("ALL");
   const [statusScope, setStatusScope] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
+  const [sortBy, setSortBy] = useState<SortOrderOption>("name_asc");
   const [searchTerm, setSearchTerm] = useState("");
 
   const normalizedRows = useMemo<WorkshopParticipantRow[]>(() => {
@@ -96,7 +99,7 @@ export default function ParticipatingWorkshopTable({
   }, [statusScopedRows]);
 
   const filteredRows = useMemo(() => {
-    return statusScopedRows.filter((r) => {
+    const filtered = statusScopedRows.filter((r) => {
       if (selectedCategory !== "ALL" && r.category !== selectedCategory) return false;
       if (searchTerm.trim()) {
         const term = searchTerm.toLowerCase().trim();
@@ -121,7 +124,14 @@ export default function ParticipatingWorkshopTable({
       }
       return true;
     });
-  }, [statusScopedRows, selectedCategory, searchTerm]);
+    return sortRecordsByOption(
+      filtered,
+      sortBy,
+      (r) => r.orgName,
+      (r) => r.ref,
+      (r) => r.raw?.submittedAt || r.raw?.createdAt || r.submittedDate
+    );
+  }, [statusScopedRows, selectedCategory, searchTerm, sortBy]);
 
   const handlePrintTablePdf = () => {
     if (filteredRows.length === 0) {
@@ -304,24 +314,27 @@ export default function ParticipatingWorkshopTable({
             })}
           </div>
 
-          <div className="relative w-full xl:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search ref, org, participant, phone, email..."
-              className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 text-slate-800"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 font-bold text-xs"
-              >
-                ×
-              </button>
-            )}
+          <div className="flex items-center gap-2 w-full xl:w-auto">
+            <div className="relative flex-1 xl:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search ref, org, participant, phone, email..."
+                className="w-full pl-9 pr-8 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 text-slate-800"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 font-bold text-xs"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            <SortSelectControl value={sortBy} onChange={setSortBy} className="bg-white" />
           </div>
         </div>
 

@@ -32,6 +32,8 @@ import {
   extractWorkshopRowData,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
+import { sortRecordsByOption, type SortOrderOption } from "@/lib/sort-helpers";
+import { SortSelectControl } from "@/components/admin/SortSelectControl";
 
 export interface FormattedRecord {
   id: string;
@@ -120,6 +122,7 @@ export default function ReportDirectoryView({
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [statusScope, setStatusScope] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
+  const [sortBy, setSortBy] = useState<SortOrderOption>("name_asc");
   const [districtFilter, setDistrictFilter] = useState<string>("All Districts");
   const [datePreset, setDatePreset] = useState<string>("all");
   const [startDate, setStartDate] = useState<string>("");
@@ -198,7 +201,7 @@ export default function ReportDirectoryView({
 
   // Filtered dataset according to category, search, district, date
   const filteredRecords = useMemo(() => {
-    return attendanceBaseRecords.filter((s) => {
+    const filtered = attendanceBaseRecords.filter((s) => {
       const q = s.questionnaireData || {};
       const cat = normalizeStakeholderCategory(s);
 
@@ -261,7 +264,14 @@ export default function ReportDirectoryView({
 
       return true;
     });
-  }, [attendanceBaseRecords, categoryFilter, districtFilter, startDate, endDate, searchTerm]);
+    return sortRecordsByOption(
+      filtered,
+      sortBy,
+      (s) => extractWorkshopRowData(s).orgName,
+      (s) => s.ref,
+      (s) => s.submittedAt || s.createdAt
+    );
+  }, [attendanceBaseRecords, categoryFilter, districtFilter, startDate, endDate, searchTerm, sortBy]);
 
   // Handle Preset Dates
   const handleDatePreset = (preset: string) => {
@@ -432,30 +442,33 @@ export default function ReportDirectoryView({
               </button>
             )}
           </div>
-          {allowDrafts && (
-            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-              {(
-                [
-                  { key: "ALL", label: "All (Submitted + Draft)" },
-                  { key: "SUBMITTED", label: "Submitted Only" },
-                  { key: "DRAFT", label: "Drafts Only" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => setStatusScope(opt.key)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
-                    statusScope === opt.key
-                      ? "bg-blue-900 text-white border-blue-900"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex items-center gap-2 shrink-0 flex-wrap">
+            <SortSelectControl value={sortBy} onChange={setSortBy} />
+            {allowDrafts && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(
+                  [
+                    { key: "ALL", label: "All (Submitted + Draft)" },
+                    { key: "SUBMITTED", label: "Submitted Only" },
+                    { key: "DRAFT", label: "Drafts Only" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setStatusScope(opt.key)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                      statusScope === opt.key
+                        ? "bg-blue-900 text-white border-blue-900"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Records Table */}

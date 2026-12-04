@@ -39,6 +39,8 @@ import {
 } from "lucide-react";
 import { DynamicFormRenderer } from "@/components/dynamic-form/DynamicFormRenderer";
 import { generateSubmissionHtml, generateAllSubmissionsPdfHtml } from "@/lib/submission-html";
+import { SortSelectControl } from "@/components/admin/SortSelectControl";
+import type { SortOrderOption } from "@/lib/sort-helpers";
 
 interface FormattedSubmission {
   id: string;
@@ -207,6 +209,7 @@ function SubmissionsContent() {
   const [attendance, setAttendance] = useState(initialAttendance);
   const [province, setProvince] = useState("All Provincial Offices");
   const [reviewFilter, setReviewFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<SortOrderOption>("name_asc");
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginationMeta>({
     page: 1,
@@ -728,6 +731,7 @@ function SubmissionsContent() {
         limit: "10",
         excludeForm: "supplier",
         includeDrafts: "true",
+        sort: sortBy,
       });
       if (search.trim()) params.append("search", search.trim());
       if (status !== "All Statuses") params.append("status", status);
@@ -791,7 +795,7 @@ function SubmissionsContent() {
         setLoading(false);
       }
     }
-  }, [page, search, status, province, category, attendance, reviewFilter, initialRef, hasAutoOpenedRef]);
+  }, [page, search, status, province, category, attendance, reviewFilter, sortBy, initialRef, hasAutoOpenedRef]);
 
   useEffect(() => {
     fetchSubmissions();
@@ -856,6 +860,7 @@ function SubmissionsContent() {
         limit: "5000",
         excludeForm: "supplier",
         includeDrafts: "true",
+        sort: sortBy,
       });
       if (search.trim()) params.append("search", search.trim());
       if (status !== "All Statuses") params.append("status", status);
@@ -927,6 +932,8 @@ function SubmissionsContent() {
         page: "1",
         limit: "5000",
         excludeForm: "supplier",
+        includeDrafts: "true",
+        sort: sortBy,
       });
       if (search.trim()) params.append("search", search.trim());
       if (status !== "All Statuses") params.append("status", status);
@@ -1649,6 +1656,14 @@ function SubmissionsContent() {
             ))}
           </select>
 
+          <SortSelectControl
+            value={sortBy}
+            onChange={(val) => {
+              setSortBy(val);
+              setPage(1);
+            }}
+          />
+
           <button
             type="button"
             onClick={() => {
@@ -1658,6 +1673,7 @@ function SubmissionsContent() {
               setAttendance("All Attendance");
               setProvince("All Provincial Offices");
               setReviewFilter("all");
+              setSortBy("name_asc");
               setPage(1);
             }}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all shrink-0"

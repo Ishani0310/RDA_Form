@@ -40,6 +40,7 @@ import {
   findDuplicateOrganizations,
   exportWorkshopCsv,
 } from "@/lib/report-helpers";
+import { compareOrganizationNamesAsc } from "@/lib/sort-helpers";
 
 interface SubmissionItem {
   id: string;
@@ -314,7 +315,10 @@ export default function ReportsHubPage() {
 
   // Download Entire Analytics Dataset as Excel (.csv with UTF-8 BOM)
   const handleDownloadExcel = () => {
-    exportWorkshopCsv(cleanSubmissions.map(extractWorkshopRowData), "RDA_Master_Submissions_Report");
+    const sortedRows = cleanSubmissions
+      .map(extractWorkshopRowData)
+      .sort((a, b) => compareOrganizationNamesAsc(a.orgName, b.orgName, a.ref, b.ref));
+    exportWorkshopCsv(sortedRows, "RDA_Master_Submissions_Report");
   };
 
   return (
@@ -829,44 +833,40 @@ export default function ReportsHubPage() {
               <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden flex">
                 <div
                   style={{
-                    width: `${
-                      metrics.total > 0
+                    width: `${metrics.total > 0
                         ? Math.round((metrics.totalContractors / metrics.total) * 100)
                         : 0
-                    }%`,
+                      }%`,
                   }}
                   className="bg-blue-600 h-full transition-all"
                   title={`Contractors: ${metrics.totalContractors}`}
                 />
                 <div
                   style={{
-                    width: `${
-                      metrics.total > 0
+                    width: `${metrics.total > 0
                         ? Math.round((metrics.totalSuppliers / metrics.total) * 100)
                         : 0
-                    }%`,
+                      }%`,
                   }}
                   className="bg-purple-500 h-full transition-all"
                   title={`Suppliers: ${metrics.totalSuppliers}`}
                 />
                 <div
                   style={{
-                    width: `${
-                      metrics.total > 0
+                    width: `${metrics.total > 0
                         ? Math.round((metrics.totalOfficers / metrics.total) * 100)
                         : 0
-                    }%`,
+                      }%`,
                   }}
                   className="bg-emerald-500 h-full transition-all"
                   title={`Officers: ${metrics.totalOfficers}`}
                 />
                 <div
                   style={{
-                    width: `${
-                      metrics.total > 0
+                    width: `${metrics.total > 0
                         ? Math.round((metrics.totalConsultants / metrics.total) * 100)
                         : 0
-                    }%`,
+                      }%`,
                   }}
                   className="bg-amber-500 h-full transition-all"
                   title={`Consultants: ${metrics.totalConsultants}`}

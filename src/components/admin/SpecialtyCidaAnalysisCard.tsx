@@ -16,6 +16,7 @@ import {
   extractWorkshopRowData,
   exportSpecialtyCidaCsv,
 } from "@/lib/report-helpers";
+import { compareOrganizationNamesAsc } from "@/lib/sort-helpers";
 
 interface SpecialtyCidaAnalysisCardProps {
   records: SubmissionReportRecord[];
@@ -92,7 +93,7 @@ export default function SpecialtyCidaAnalysisCard({
       }
 
       return true;
-    });
+    }).sort((a, b) => compareOrganizationNamesAsc(a.orgName, b.orgName, a.ref, b.ref));
   }, [baseRows, selectedGrade, selectedSpecialty, searchTerm]);
 
   const handlePrintPdf = () => {

@@ -15,6 +15,7 @@ import {
   ArrowRight,
   ChevronRight,
 } from "lucide-react";
+import { compareOrganizationNamesAsc } from "@/lib/sort-helpers";
 
 interface SubmissionItem {
   id: string;
@@ -78,6 +79,10 @@ export default function NotParticipatingHubPage() {
       if (orgName.includes("testing") || orgName.includes("dummy")) return false;
       if (s.formId === "RDA-SUPPLIER-Q") return false;
       return q.willParticipate === "No";
+    }).sort((a, b) => {
+      const nameA = a.contractor || a.questionnaireData?.organizationName || "";
+      const nameB = b.contractor || b.questionnaireData?.organizationName || "";
+      return compareOrganizationNamesAsc(nameA, nameB, a.ref, b.ref);
     });
   }, [submissions]);
 

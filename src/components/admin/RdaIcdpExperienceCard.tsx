@@ -17,6 +17,7 @@ import {
   extractWorkshopRowData,
   exportRdaIcdpCsv,
 } from "@/lib/report-helpers";
+import { compareOrganizationNamesAsc } from "@/lib/sort-helpers";
 
 interface RdaIcdpExperienceCardProps {
   records: SubmissionReportRecord[];
@@ -67,7 +68,8 @@ export default function RdaIcdpExperienceCard({
   const normalizedRows = useMemo<WorkshopParticipantRow[]>(() => {
     return records
       .map(extractWorkshopRowData)
-      .filter((r) => r.rdaIcdpStatus !== "Unspecified");
+      .filter((r) => r.rdaIcdpStatus !== "Unspecified")
+      .sort((a, b) => compareOrganizationNamesAsc(a.orgName, b.orgName, a.ref, b.ref));
   }, [records]);
 
   const counts = useMemo(() => {

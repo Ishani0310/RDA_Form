@@ -36,6 +36,8 @@ import {
   generateAllConsultantsPdfHtml,
   openPdfWindow,
 } from "@/lib/registry-pdf-helpers";
+import { sortRecordsByOption, type SortOrderOption } from "@/lib/sort-helpers";
+import { SortSelectControl } from "@/components/admin/SortSelectControl";
 
 interface ConsultantRecord {
   id: string;
@@ -113,6 +115,7 @@ function ConsultantRegistryContent() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedAttendance, setSelectedAttendance] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "SUBMITTED" | "DRAFT">("ALL");
+  const [sortBy, setSortBy] = useState<SortOrderOption>("name_asc");
   const [selectedRecord, setSelectedRecord] = useState<ConsultantRecord | null>(null);
   const [recordToEdit, setRecordToEdit] = useState<ConsultantRecord | null>(null);
   const [deleteCandidate, setDeleteCandidate] = useState<ConsultantRecord | null>(null);
@@ -181,7 +184,7 @@ function ConsultantRegistryContent() {
 
   // Filter records
   const filteredRecords = useMemo(() => {
-    return allConsultantRecords.filter((s) => {
+    const filtered = allConsultantRecords.filter((s) => {
       if (statusFilter === "DRAFT" && s.status !== "Draft") return false;
       if (statusFilter === "SUBMITTED" && s.status === "Draft") return false;
 
@@ -234,7 +237,14 @@ function ConsultantRegistryContent() {
 
       return true;
     });
-  }, [allConsultantRecords, statusFilter, searchTerm, selectedAttendance]);
+    return sortRecordsByOption(
+      filtered,
+      sortBy,
+      (s) => s.contractor || s.questionnaireData?.organizationName || "",
+      (s) => s.ref,
+      (s) => s.updatedAt || s.submittedAt || s.createdAt
+    );
+  }, [allConsultantRecords, statusFilter, searchTerm, selectedAttendance, sortBy]);
 
   // Metric counts
   const stats = useMemo(() => {
@@ -568,17 +578,18 @@ function ConsultantRegistryContent() {
             )}
           </div>
 
-          {/* Attendance Filter */}
-          <div className="md:col-span-4">
+          {/* Attendance Filter & Sort */}
+          <div className="md:col-span-4 flex items-center gap-2">
             <select
               value={selectedAttendance}
               onChange={(e) => setSelectedAttendance(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20"
+              className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/50 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-900/20"
             >
               <option value="ALL">All Attendance</option>
               <option value="Yes">Attending Workshop (Yes)</option>
               <option value="No">Non-Attendee (No)</option>
             </select>
+            <SortSelectControl value={sortBy} onChange={setSortBy} />
           </div>
         </div>
       </div>

@@ -7,6 +7,7 @@ import { DraftToken } from "@/models/DraftToken";
 import { QRToken } from "@/models/QRToken";
 import { generateResumeToken, hashResumeToken, deduplicateDraftSubmissions } from "@/lib/draft-service";
 import { recordActivityLog } from "@/lib/audit";
+import { compareOrganizationNamesAsc, compareOrganizationNamesDesc } from "@/lib/sort-helpers";
 import "@/models/User";
 
 /**
@@ -40,6 +41,7 @@ export async function GET(request: NextRequest) {
     const endDateParam = (searchParams.get("endDate") || "").trim();
     const cidaGrade = (searchParams.get("cidaGrade") || "").trim();
     const includeDrafts = searchParams.get("includeDrafts") === "true";
+    const sortBy = (searchParams.get("sort") || "name_asc").trim().toLowerCase();
 
     const pageParam = parseInt(searchParams.get("page") || "1", 10);
     const limitParam = parseInt(searchParams.get("limit") || "10", 10);
@@ -398,13 +400,37 @@ export async function GET(request: NextRequest) {
 
     const totalPages = Math.ceil(totalCount / limit) || 1;
 
-    const submissions = await Submission.find(query)
+    const allMatchingSubmissions = await Submission.find(query)
       .populate("contractor", "businessName registrationNumber cidaGrade province")
       .populate("reviewedBy", "fullName designation")
       .sort({ updatedAt: -1, submittedAt: -1, createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
       .lean();
+
+    const resolveOrgName = (s: any): string =>
+      s.contractor?.businessName ||
+      s.questionnaireData?.organizationName ||
+      s.questionnaireData?.supplierDetails?.companyName ||
+      "";
+
+    if (sortBy !== "latest") {
+      allMatchingSubmissions.sort((a: any, b: any) =>
+        sortBy === "name_desc"
+          ? compareOrganizationNamesDesc(
+              resolveOrgName(a),
+              resolveOrgName(b),
+              a.submissionReference,
+              b.submissionReference
+            )
+          : compareOrganizationNamesAsc(
+              resolveOrgName(a),
+              resolveOrgName(b),
+              a.submissionReference,
+              b.submissionReference
+            )
+      );
+    }
+
+    const submissions = allMatchingSubmissions.slice(skip, skip + limit);
 
     const formatted = submissions.map((s: any) => {
       const isDraft = s.status === "Draft";
@@ -421,7 +447,11 @@ export async function GET(request: NextRequest) {
       return {
         id: s._id.toString(),
         ref: s.submissionReference,
-        contractor: s.contractor?.businessName || s.questionnaireData?.organizationName || "Unknown Entity",
+        contractor:
+          s.contractor?.businessName ||
+          s.questionnaireData?.organizationName ||
+          s.questionnaireData?.supplierDetails?.companyName ||
+          "Unknown Entity",
         regNo: s.contractor?.registrationNumber || "N/A",
         grade: s.contractor?.cidaGrade || "Pending",
         submissionType: s.submissionType || "Annual_Capacity_Declaration",

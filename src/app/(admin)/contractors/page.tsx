@@ -29,6 +29,8 @@ import {
   Trash2,
   FileSpreadsheet,
 } from "lucide-react";
+import { SortSelectControl } from "@/components/admin/SortSelectControl";
+import type { SortOrderOption } from "@/lib/sort-helpers";
 
 interface ContractorItem {
   id: string;
@@ -94,6 +96,7 @@ export default function ContractorsPage() {
   const [selectedAttendance, setSelectedAttendance] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
+  const [sortBy, setSortBy] = useState<SortOrderOption>("name_asc");
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
 
@@ -163,6 +166,7 @@ export default function ContractorsPage() {
       const params = new URLSearchParams();
       params.set("page", page.toString());
       params.set("limit", limit.toString());
+      params.set("sort", sortBy);
       if (debouncedSearch) params.set("search", debouncedSearch);
       if (selectedAttendance) params.set("attendance", selectedAttendance);
       if (selectedCategory) params.set("category", selectedCategory);
@@ -184,7 +188,7 @@ export default function ContractorsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, debouncedSearch, selectedAttendance, selectedCategory, selectedStatus]);
+  }, [page, limit, debouncedSearch, selectedAttendance, selectedCategory, selectedStatus, sortBy]);
 
   useEffect(() => {
     fetchContractors();
@@ -971,6 +975,7 @@ export default function ContractorsPage() {
   const fetchAllMatchingContractors = async (): Promise<ContractorItem[]> => {
     const params = new URLSearchParams();
     params.set("all", "true");
+    params.set("sort", sortBy);
     if (debouncedSearch) params.set("search", debouncedSearch);
     if (selectedAttendance) params.set("attendance", selectedAttendance);
     if (selectedCategory) params.set("category", selectedCategory);
@@ -1438,7 +1443,15 @@ export default function ContractorsPage() {
             ))}
           </select>
 
-          {(selectedAttendance || selectedCategory || selectedStatus || search) && (
+          <SortSelectControl
+            value={sortBy}
+            onChange={(val) => {
+              setSortBy(val);
+              setPage(1);
+            }}
+          />
+
+          {(selectedAttendance || selectedCategory || selectedStatus || search || sortBy !== "name_asc") && (
             <button
               type="button"
               onClick={() => {
@@ -1446,6 +1459,7 @@ export default function ContractorsPage() {
                 setSelectedCategory("");
                 setSelectedStatus("");
                 setSearch("");
+                setSortBy("name_asc");
                 setPage(1);
               }}
               className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-all shrink-0"
