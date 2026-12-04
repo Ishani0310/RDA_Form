@@ -144,7 +144,16 @@ export async function GET(request: NextRequest) {
     // Specific Form Filter
     if (formFilter && formFilter !== "ALL") {
       if (formFilter === "supplier" || formFilter === "RDA-SUPPLIER-Q") {
-        baseConditions.push({ formId: "RDA-SUPPLIER-Q" });
+        baseConditions.push({
+          $or: [
+            { formId: "RDA-SUPPLIER-Q" },
+            { formSlug: "supplier" },
+            { formSlug: "form2" },
+            { "questionnaireData.participantCategory": "Supplier" },
+            { category: "Supplier" },
+            { submissionReference: { $regex: /^Supplier-/i } },
+          ],
+        });
       } else if (formFilter === "consultant" || formFilter === "RDA-CONSULTANT-Q") {
         baseConditions.push({
           $or: [
