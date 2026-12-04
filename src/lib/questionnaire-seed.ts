@@ -69,7 +69,7 @@ export function getBaselineOfficialSections(): IFormSection[] {
           code: "Q04",
           number: qNum++,
           text: "Will you be participating in the workshop on 07 December 2026?",
-          description: "Workshop scheduled for 07 December 2026 — Venue Map: https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw",
+          description: "Workshop scheduled for 07 December 2026 at Grand Monarch, Thalavathugama — Map: https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw",
           fieldType: "radio",
           displayOrder: 4,
           isRequired: true,

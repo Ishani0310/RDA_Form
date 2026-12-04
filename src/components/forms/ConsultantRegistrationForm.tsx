@@ -819,7 +819,7 @@ export default function ConsultantRegistrationForm() {
                   className="inline-flex items-center gap-1 text-emerald-700 hover:text-emerald-900 font-bold underline"
                 >
                   <MapPin className="w-3.5 h-3.5 shrink-0" />
-                  <span>Open Location on Google Maps</span>
+                  <span>Grand Monarch, Thalavathugama (View Map)</span>
                   <ExternalLink className="w-3 h-3 shrink-0" />
                 </a>
               </div>
@@ -1109,19 +1109,15 @@ export default function ConsultantRegistrationForm() {
                       title="Open workshop venue in Google Maps"
                     >
                       <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                      <span>Workshop Location (Google Maps)</span>
+                      <span>Grand Monarch, Thalavathugama (Google Maps)</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   </div>
                 </div>
               </div>
 
-              {/* Right Column: Deadline Pill + View Details Toggle */}
-              <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-1 lg:pt-0 border-t border-slate-200/60 lg:border-t-0 shrink-0">
-                <span className="inline-flex items-center gap-1.5 font-bold text-rose-700 bg-rose-50 px-2.5 py-1 sm:px-3 sm:py-1 rounded-lg border border-rose-200/80 text-[11px] sm:text-xs shadow-2xs whitespace-nowrap">
-                  <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span>Deadline: 03 Dec 2026 (Before 11.00 PM)</span>
-                </span>
+              {/* Right Column: View Details Toggle */}
+              <div className="flex items-center justify-end gap-2.5 pt-1 lg:pt-0 border-t border-slate-200/60 lg:border-t-0 shrink-0">
                 <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-slate-600 shrink-0">
                   <span className="hidden sm:inline">
                     {showWorkshopInfo ? "Hide Details" : "View Details"}
@@ -1176,7 +1172,7 @@ export default function ConsultantRegistrationForm() {
                         rel="noopener noreferrer"
                         className="text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-1"
                       >
-                        <span>View Workshop Location (Google Maps)</span>
+                        <span>Grand Monarch, Thalavathugama (View on Google Maps)</span>
                         <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
                     </div>

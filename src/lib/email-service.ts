@@ -223,7 +223,7 @@ SUMMARY OF SUBMISSION:
 • Workshop Participation Status: ${isAttending ? "Confirmed (Participating)" : "Declined (Non-Attendee)"}
 • Workshop Date: ${workshopDate}
 • Workshop Time: ${workshopTime}
-• Venue Location (Google Maps): https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw
+• Venue: Grand Monarch, Thalavathugama (https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw)
 • Submission Timestamp: ${formattedDate} (Sri Lanka Time)
 
 -------------------------------------------------------
@@ -1019,7 +1019,7 @@ Inclusive Connectivity and Development Project (ICDP)
           <tr style="border-bottom: 1px solid #e2e8f0;">
             <td style="padding: 10px 14px; color: #64748b; font-weight: 600;">Venue:</td>
             <td style="padding: 10px 14px; color: #0f172a; font-weight: 600;">
-              <a href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw" target="_blank" rel="noopener noreferrer" style="color: #047857; font-weight: 700; text-decoration: underline;">View Workshop Location on Google Maps</a>
+              <a href="https://maps.app.goo.gl/iEHFAifNB32YrfqP6?g_st=aw" target="_blank" rel="noopener noreferrer" style="color: #047857; font-weight: 700; text-decoration: underline;">Grand Monarch, Thalavathugama (View on Google Maps)</a>
             </td>
           </tr>
           <tr style="border-bottom: 1px solid #e2e8f0;">
