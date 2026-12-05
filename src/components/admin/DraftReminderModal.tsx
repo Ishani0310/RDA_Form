@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   Mail,
   X,
@@ -12,6 +13,7 @@ import {
   ChevronDown,
   ChevronUp,
   AlertCircle,
+  ExternalLink,
 } from "lucide-react";
 
 interface DraftRecipientItem {
@@ -347,31 +349,74 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
               )}
 
               {/* Dispatch Result Banner */}
-              {sendResult && (
-                <div
-                  className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${
-                    sendResult.failedCount && sendResult.failedCount > 0
-                      ? "bg-amber-50 border-amber-300 text-amber-950"
-                      : "bg-emerald-50 border-emerald-200 text-emerald-950"
-                  }`}
-                >
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <div className="font-bold">{sendResult.message}</div>
-                    {sendResult.results && sendResult.results.some((r) => !r.success) && (
-                      <div className="text-[11px] text-rose-700 space-y-0.5 pt-1">
-                        {sendResult.results
-                          .filter((r) => !r.success)
-                          .map((r) => (
+              {sendResult && (() => {
+                const failedRows = (sendResult.results || []).filter((r) => !r.success);
+                const hasAnySent = (sendResult.sentCount || 0) > 0 || (sendResult.simulatedCount || 0) > 0;
+                const hasFailures = failedRows.length > 0 || (sendResult.failedCount || 0) > 0;
+                const isInvalidGrant = failedRows.some((r) =>
+                  String(r.error || "").toLowerCase().includes("invalid_grant")
+                );
+
+                return (
+                  <div
+                    className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${
+                      hasFailures && !hasAnySent
+                        ? "bg-rose-50 border-rose-300 text-rose-950"
+                        : hasFailures
+                        ? "bg-amber-50 border-amber-300 text-amber-950"
+                        : "bg-emerald-50 border-emerald-200 text-emerald-950"
+                    }`}
+                  >
+                    {hasFailures && !hasAnySent ? (
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                    ) : hasFailures ? (
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    )}
+                    <div className="space-y-2 flex-1 min-w-0">
+                      <div className="font-bold">{sendResult.message}</div>
+
+                      {isInvalidGrant && (
+                        <div className="p-3 bg-white border border-rose-200 rounded-lg space-y-2 text-[11.5px] text-slate-700">
+                          <div className="font-bold text-rose-800">
+                            Gmail OAuth Token Expired / Revoked (<code>invalid_grant</code>)
+                          </div>
+                          <p className="leading-relaxed">
+                            Your Google Gmail authorization token has expired or been revoked (Google Cloud apps in &ldquo;Testing&rdquo; mode expire refresh tokens after 7 days). Re-authorize Gmail once, then click <strong>Send Reminder Emails</strong> again.
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <a
+                              href="/api/admin/gmail/auth"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1f3a] hover:bg-blue-950 text-white font-bold text-xs shadow-xs"
+                            >
+                              <span>Reconnect Gmail Account Now</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                            <Link
+                              href="/settings?tab=email"
+                              onClick={onClose}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs border border-slate-200"
+                            >
+                              <span>Open Email Settings</span>
+                            </Link>
+                          </div>
+                        </div>
+                      )}
+
+                      {failedRows.length > 0 && (
+                        <div className="text-[11px] text-rose-700 space-y-0.5 pt-1 max-h-36 overflow-y-auto">
+                          {failedRows.map((r) => (
                             <div key={r.id}>
                               {r.reference} ({r.email}): {r.error || "Failed"}
                             </div>
                           ))}
-                      </div>
-                    )}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* Toggle Message Preview */}
               <div className="border border-slate-200 rounded-xl overflow-hidden">

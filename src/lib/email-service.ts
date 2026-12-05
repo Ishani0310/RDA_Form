@@ -1105,6 +1105,7 @@ async function dispatchEmailMessage(params: {
   const { provider, to, actualRecipient, fromAddress, subject, text, html, attachments } = params;
 
   // PROVIDER 1: GMAIL API (OAuth 2.0)
+  let gmailFailureResult: SendEmailResult | null = null;
   if (provider === "gmail") {
     try {
       const gmailResult = await sendEmailViaGmailApi({
@@ -1115,8 +1116,19 @@ async function dispatchEmailMessage(params: {
         attachments,
       });
 
-      return {
-        success: gmailResult.success,
+      if (gmailResult.success) {
+        return {
+          success: true,
+          provider: "gmail",
+          messageId: gmailResult.messageId,
+          sentTo: to.trim(),
+          intendedRecipient: to.trim(),
+          simulated: false,
+        };
+      }
+
+      gmailFailureResult = {
+        success: false,
         provider: "gmail",
         messageId: gmailResult.messageId,
         sentTo: to.trim(),
@@ -1126,7 +1138,7 @@ async function dispatchEmailMessage(params: {
       };
     } catch (err: any) {
       console.error("[EmailService - Gmail] Unhandled exception:", err);
-      return {
+      gmailFailureResult = {
         success: false,
         provider: "gmail",
         sentTo: to.trim(),
@@ -1136,8 +1148,13 @@ async function dispatchEmailMessage(params: {
     }
   }
 
-  // PROVIDER 2: RESEND SDK (Alternative Provider)
-  if (provider === "resend") {
+  // PROVIDER 2: RESEND SDK (Alternative Provider — only fallback from failed Gmail if custom domain, not sandbox resend.dev)
+  const canFallbackToResend = Boolean(
+    gmailFailureResult &&
+      (process.env.RESEND_API_KEY || "").trim() &&
+      !fromAddress.toLowerCase().includes("resend.dev")
+  );
+  if (provider === "resend" || canFallbackToResend) {
     const resend = getResendClient();
     if (resend) {
       try {
@@ -1193,8 +1210,8 @@ async function dispatchEmailMessage(params: {
     }
   }
 
-  // PROVIDER 3: SMTP TRANSPORTER (Fallback Provider)
-  if (provider === "smtp") {
+  // PROVIDER 3: SMTP TRANSPORTER (Fallback Provider — also tried if Gmail OAuth failed)
+  if (provider === "smtp" || gmailFailureResult) {
     const transporter = createEmailTransporter();
     if (transporter) {
       try {
@@ -1228,14 +1245,18 @@ async function dispatchEmailMessage(params: {
         console.error(`[EmailService - SMTP] Failed to send email via SMTP to ${actualRecipient}:`, smtpErr);
         return {
           success: false,
-          provider: "smtp",
-          error: smtpErr?.message || "SMTP send failed",
+          provider: gmailFailureResult ? "gmail" : "smtp",
+          error: gmailFailureResult?.error || smtpErr?.message || "SMTP send failed",
           simulated: false,
           sentTo: actualRecipient,
           intendedRecipient: to.trim(),
         };
       }
     }
+  }
+
+  if (gmailFailureResult) {
+    return gmailFailureResult;
   }
 
   // PROVIDER 4: LOCAL SIMULATED FALLBACK

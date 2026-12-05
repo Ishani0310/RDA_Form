@@ -112,53 +112,67 @@ export function getGoogleOAuthClient(request?: NextRequest | string) {
 }
 
 /**
- * Retrieves valid Gmail credentials from environment variables (first priority)
- * or MongoDB SystemSetting collection (second priority).
+ * Retrieves ordered Gmail credential candidates:
+ * 1. MongoDB SystemSetting (always reflects latest interactive Reconnect Gmail authorization)
+ * 2. Environment variable GOOGLE_REFRESH_TOKEN fallback (e.g. initial Railway setup)
  */
-export async function getStoredGmailCredentials(): Promise<GmailCredentials | null> {
+export async function getGmailCredentialCandidates(): Promise<GmailCredentials[]> {
   const clientId = (process.env.GOOGLE_CLIENT_ID || "").trim();
   const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim();
   const redirectUri = getGoogleRedirectUri();
 
   if (!clientId || !clientSecret) {
-    return null;
+    return [];
   }
 
-  // 1. Check environment variables (e.g. Railway production configuration)
   const envRefreshToken = (process.env.GOOGLE_REFRESH_TOKEN || "").trim();
   const envSenderEmail = (process.env.GOOGLE_SENDER_EMAIL || "").trim();
+  const candidates: GmailCredentials[] = [];
 
-  if (envRefreshToken) {
-    return {
+  // 1. Check MongoDB persistent storage first (interactive re-auth always overrides stale env vars)
+  try {
+    await connectToDatabase();
+    const setting = await SystemSetting.findOne({ key: "GMAIL_OAUTH_CONFIG" }).lean();
+    if (setting && (setting as any).value?.refreshToken) {
+      const val = (setting as any).value;
+      const dbToken = String(val.refreshToken).trim();
+      if (dbToken) {
+        candidates.push({
+          clientId,
+          clientSecret,
+          redirectUri,
+          refreshToken: dbToken,
+          senderEmail: String(val.senderEmail || envSenderEmail || "wbicdpbid@gmail.com").trim(),
+          source: "database",
+        });
+      }
+    }
+  } catch (err) {
+    console.error("[GmailOAuth] Failed to query stored Gmail credentials from MongoDB:", err);
+  }
+
+  // 2. Fallback to environment variable if different from DB token
+  if (envRefreshToken && !candidates.some((c) => c.refreshToken === envRefreshToken)) {
+    candidates.push({
       clientId,
       clientSecret,
       redirectUri,
       refreshToken: envRefreshToken,
       senderEmail: envSenderEmail || "wbicdpbid@gmail.com",
       source: "env",
-    };
+    });
   }
 
-  // 2. Check MongoDB persistent storage
-  try {
-    await connectToDatabase();
-    const setting = await SystemSetting.findOne({ key: "GMAIL_OAUTH_CONFIG" }).lean();
-    if (setting && (setting as any).value?.refreshToken) {
-      const val = (setting as any).value;
-      return {
-        clientId,
-        clientSecret,
-        redirectUri,
-        refreshToken: String(val.refreshToken).trim(),
-        senderEmail: String(val.senderEmail || envSenderEmail || "wbicdpbid@gmail.com").trim(),
-        source: "database",
-      };
-    }
-  } catch (err) {
-    console.error("[GmailOAuth] Failed to query stored Gmail credentials from MongoDB:", err);
-  }
+  return candidates;
+}
 
-  return null;
+/**
+ * Retrieves the primary Gmail credential from MongoDB SystemSetting first,
+ * falling back to environment variables if none is persisted in MongoDB.
+ */
+export async function getStoredGmailCredentials(): Promise<GmailCredentials | null> {
+  const candidates = await getGmailCredentialCandidates();
+  return candidates[0] || null;
 }
 
 /**
@@ -313,9 +327,9 @@ export async function sendEmailViaGmailApi(params: {
   sentTo: string;
   error?: string;
 }> {
-  const creds = await getStoredGmailCredentials();
+  const candidates = await getGmailCredentialCandidates();
 
-  if (!creds || !creds.refreshToken) {
+  if (candidates.length === 0) {
     return {
       success: false,
       provider: "gmail",
@@ -324,56 +338,61 @@ export async function sendEmailViaGmailApi(params: {
     };
   }
 
-  try {
-    const oauth2Client = new google.auth.OAuth2(
-      creds.clientId,
-      creds.clientSecret,
-      creds.redirectUri
-    );
+  let lastErrorMsg = "Failed to transmit email via Gmail API";
 
-    oauth2Client.setCredentials({
-      refresh_token: creds.refreshToken,
-    });
+  for (const creds of candidates) {
+    try {
+      const oauth2Client = new google.auth.OAuth2(
+        creds.clientId,
+        creds.clientSecret,
+        creds.redirectUri
+      );
 
-    const senderEmail = creds.senderEmail || "wbicdpbid@gmail.com";
-    const fromHeader = params.customFrom || `"Road Development Authority (ICDP)" <${senderEmail}>`;
+      oauth2Client.setCredentials({
+        refresh_token: creds.refreshToken,
+      });
 
-    const raw = createRawEmailMessage({
-      to: params.to,
-      from: fromHeader,
-      subject: params.subject,
-      text: params.text,
-      html: params.html,
-      attachments: params.attachments,
-    });
+      const senderEmail = creds.senderEmail || "wbicdpbid@gmail.com";
+      const fromHeader = params.customFrom || `"Road Development Authority (ICDP)" <${senderEmail}>`;
 
-    const gmail = google.gmail({ version: "v1", auth: oauth2Client });
-    const response = await gmail.users.messages.send({
-      userId: "me",
-      requestBody: { raw },
-    });
+      const raw = createRawEmailMessage({
+        to: params.to,
+        from: fromHeader,
+        subject: params.subject,
+        text: params.text,
+        html: params.html,
+        attachments: params.attachments,
+      });
 
-    const messageId = response.data.id || undefined;
-    console.log(`[GmailService] Confirmation email sent via Gmail API to ${params.to}. MessageId: ${messageId}`);
+      const gmail = google.gmail({ version: "v1", auth: oauth2Client });
+      const response = await gmail.users.messages.send({
+        userId: "me",
+        requestBody: { raw },
+      });
 
-    return {
-      success: true,
-      messageId,
-      provider: "gmail",
-      sentTo: params.to,
-    };
-  } catch (err: any) {
-    const errorMsg =
-      err?.response?.data?.error?.message ||
-      err?.message ||
-      "Failed to transmit email via Gmail API";
-    console.error(`[GmailService] Gmail API dispatch failed for ${params.to}:`, errorMsg);
+      const messageId = response.data.id || undefined;
+      console.log(`[GmailService] Email sent via Gmail API (${creds.source}) to ${params.to}. MessageId: ${messageId}`);
 
-    return {
-      success: false,
-      provider: "gmail",
-      sentTo: params.to,
-      error: errorMsg,
-    };
+      return {
+        success: true,
+        messageId,
+        provider: "gmail",
+        sentTo: params.to,
+      };
+    } catch (err: any) {
+      lastErrorMsg =
+        err?.response?.data?.error_description ||
+        err?.response?.data?.error?.message ||
+        err?.message ||
+        "Failed to transmit email via Gmail API";
+      console.error(`[GmailService] Gmail API (${creds.source}) dispatch failed for ${params.to}:`, lastErrorMsg);
+    }
   }
+
+  return {
+    success: false,
+    provider: "gmail",
+    sentTo: params.to,
+    error: lastErrorMsg,
+  };
 }
