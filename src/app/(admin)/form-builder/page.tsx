@@ -55,6 +55,7 @@ import {
   Phone,
   Mail,
   Calendar,
+  Clock,
   Info,
   AlertTriangle,
   Users,
@@ -1492,6 +1493,10 @@ export default function FormBuilderPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      <span className="hidden sm:inline-flex items-center gap-1 font-bold text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200/80 shadow-2xs">
+                        <Clock className="w-3 h-3 text-rose-600 shrink-0" />
+                        <span>Deadline: Sunday, 06 Dec 2026 (Before 12.00 PM)</span>
+                      </span>
                       {showWorkshopInfo ? (
                         <ChevronUp className="w-4 h-4 text-slate-500 shrink-0" />
                       ) : (
@@ -1536,6 +1541,10 @@ export default function FormBuilderPage() {
                                 <span>Grand Monarch, Thalavathugama (View on Google Maps)</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" />
                               </a>
+                            </p>
+                            <p className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+                              <strong>Registration Deadline:</strong> <strong className="font-black text-rose-900">Sunday, 06 December 2026 (Before 12.00 PM)</strong>
                             </p>
                             <div className="pt-0.5 space-y-1">
                               <p className="flex items-center gap-1.5">

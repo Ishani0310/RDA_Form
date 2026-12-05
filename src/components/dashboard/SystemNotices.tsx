@@ -33,7 +33,7 @@ export const SystemNotices: React.FC = () => {
               Early Market Engagement Workshop
             </p>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Commencing at 8.30 AM at <strong className="font-semibold text-slate-700">Grand Monarch, Thalavathugama</strong>.
+              Commencing at 8.30 AM at <strong className="font-semibold text-slate-700">Grand Monarch, Thalavathugama</strong>. Registration closes officially on <strong className="font-bold text-rose-700">Sunday, 06 December 2026 (Before 12.00 PM)</strong>.
             </p>
             <div className="pt-1 flex items-center gap-1.5 text-[11px] text-slate-700 font-medium">
               <Phone className="w-3 h-3 text-slate-400" />
