@@ -2615,7 +2615,7 @@ function RegisterForm() {
                 className="inline-flex items-center gap-1.5 text-emerald-700 hover:text-emerald-900 font-bold font-sans underline"
               >
                 <MapPin className="w-3.5 h-3.5 shrink-0" />
-                <span>Grand Monarch, Thalavathugama (View Map)</span>
+                <span>Grand Monarch, Thalawathugoda (View Map)</span>
                 <ExternalLink className="w-3 h-3 shrink-0" />
               </a>
             </div>
@@ -2934,7 +2934,7 @@ function RegisterForm() {
                     title="Open workshop venue in Google Maps"
                   >
                     <MapPin className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                    <span>Grand Monarch, Thalavathugama (Google Maps)</span>
+                    <span>Grand Monarch, Thalawathugoda (Google Maps)</span>
                     <ExternalLink className="w-3 h-3 shrink-0" />
                   </a>
                 </div>
@@ -2999,7 +2999,7 @@ function RegisterForm() {
                         rel="noopener noreferrer"
                         className="text-emerald-700 hover:text-emerald-900 font-bold underline inline-flex items-center gap-1"
                       >
-                        <span>Grand Monarch, Thalavathugama (View on Google Maps)</span>
+                        <span>Grand Monarch, Thalawathugoda (View on Google Maps)</span>
                         <ExternalLink className="w-3 h-3 shrink-0" />
                       </a>
                     </span>

@@ -1485,7 +1485,7 @@ export default function FormBuilderPage() {
                             onClick={(e) => e.stopPropagation()}
                             className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-900 underline"
                           >
-                            <span>Grand Monarch, Thalavathugama (Google Maps)</span>
+                            <span>Grand Monarch, Thalawathugoda (Google Maps)</span>
                             <ExternalLink className="w-3 h-3 shrink-0" />
                           </a>
                           <span>&bull; Click to {showWorkshopInfo ? "hide" : "view"} official details</span>
@@ -1538,7 +1538,7 @@ export default function FormBuilderPage() {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:text-emerald-900 underline"
                               >
-                                <span>Grand Monarch, Thalavathugama (View on Google Maps)</span>
+                                <span>Grand Monarch, Thalawathugoda (View on Google Maps)</span>
                                 <ExternalLink className="w-3 h-3 shrink-0" />
                               </a>
                             </p>
