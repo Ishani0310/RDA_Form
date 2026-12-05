@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, Clock, RefreshCw } from "lucide-react";
+import { ArrowLeft, ChevronRight, Clock, Mail, RefreshCw } from "lucide-react";
 import ParticipatingDraftsCard from "@/components/admin/ParticipatingDraftsCard";
+import { DraftReminderModal } from "@/components/admin/DraftReminderModal";
 import { SubmissionReportRecord } from "@/lib/report-helpers";
 
 export default function ParticipatingDraftsPage() {
   const [submissions, setSubmissions] = useState<SubmissionReportRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [showDraftReminderModal, setShowDraftReminderModal] = useState<boolean>(false);
 
   const fetchRecords = useCallback(async () => {
     setLoading(true);
@@ -58,19 +60,35 @@ export default function ParticipatingDraftsPage() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={fetchRecords}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-sm transition-all"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-amber-600" : ""}`} />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowDraftReminderModal(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-amber-950 bg-amber-300 hover:bg-amber-400 border border-amber-400 rounded-xl shadow-sm transition-all cursor-pointer"
+            >
+              <Mail className="w-3.5 h-3.5" />
+              <span>Send Draft Reminders</span>
+            </button>
+            <button
+              type="button"
+              onClick={fetchRecords}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-sm transition-all"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-amber-600" : ""}`} />
+              Refresh
+            </button>
+          </div>
         </div>
 
         <ParticipatingDraftsCard records={validRecords} loading={loading} />
       </div>
+
+      <DraftReminderModal
+        isOpen={showDraftReminderModal}
+        onClose={() => setShowDraftReminderModal(false)}
+        onSent={fetchRecords}
+      />
     </div>
   );
 }

@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { getCurrentOfficerSession } from "@/lib/auth";
+import {
+  isRegistrationClosed,
+  REGISTRATION_CLOSED_MESSAGE,
+} from "@/lib/registration-deadline";
 import { getVerifiedCustomerSubmissionIds } from "@/lib/customer-lookup-auth";
 import { requestEditPermission } from "@/lib/draft-service";
 
@@ -32,6 +36,16 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await getCurrentOfficerSession();
+    if (!session && isRegistrationClosed()) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "REGISTRATION_CLOSED",
+          message: REGISTRATION_CLOSED_MESSAGE,
+        },
+        { status: 403 }
+      );
+    }
     const verifiedSubmissionIds = session ? [] : await getVerifiedCustomerSubmissionIds();
 
     const result = await requestEditPermission(reference, reason, {

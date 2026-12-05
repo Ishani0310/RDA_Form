@@ -36,10 +36,12 @@ import {
   RotateCcw,
   ExternalLink,
   ArrowLeft,
+  Mail,
 } from "lucide-react";
 import { DynamicFormRenderer } from "@/components/dynamic-form/DynamicFormRenderer";
 import { generateSubmissionHtml, generateAllSubmissionsPdfHtml } from "@/lib/submission-html";
 import { SortSelectControl } from "@/components/admin/SortSelectControl";
+import { DraftReminderModal } from "@/components/admin/DraftReminderModal";
 import type { SortOrderOption } from "@/lib/sort-helpers";
 
 interface FormattedSubmission {
@@ -231,6 +233,7 @@ function SubmissionsContent() {
   const [deleteAlert, setDeleteAlert] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingAllPdf, setIsExportingAllPdf] = useState(false);
+  const [showDraftReminderModal, setShowDraftReminderModal] = useState(false);
 
   // Edit submission modal state
   const [subToEdit, setSubToEdit] = useState<FormattedSubmission | null>(null);
@@ -1349,6 +1352,16 @@ function SubmissionsContent() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowDraftReminderModal(true)}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-amber-950 bg-amber-300 hover:bg-amber-400 border border-amber-400 rounded-lg shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+            title="Preview and send deadline reminder emails to pending Draft registrants"
+          >
+            <Mail className="w-3.5 h-3.5 text-amber-950" />
+            <span>Send Draft Reminders</span>
+          </button>
           <button
             type="button"
             onClick={fetchSubmissions}
@@ -2970,6 +2983,12 @@ function SubmissionsContent() {
           </div>
         </div>
       )}
+
+      <DraftReminderModal
+        isOpen={showDraftReminderModal}
+        onClose={() => setShowDraftReminderModal(false)}
+        onSent={fetchSubmissions}
+      />
     </div>
   );
 }

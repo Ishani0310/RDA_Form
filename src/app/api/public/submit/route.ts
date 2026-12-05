@@ -13,6 +13,10 @@ import { Submission } from "@/models/Submission";
 import { DraftToken } from "@/models/DraftToken";
 import { getCurrentOfficerSession } from "@/lib/auth";
 import {
+  isRegistrationClosed,
+  REGISTRATION_CLOSED_MESSAGE,
+} from "@/lib/registration-deadline";
+import {
   getVerifiedCustomerSubmissionIds,
   maskEmailAddress,
 } from "@/lib/customer-lookup-auth";
@@ -89,6 +93,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, message: "Too many submission attempts. Please wait a minute." },
         { status: 429 }
+      );
+    }
+
+    const activeOfficerSession = await getCurrentOfficerSession();
+    if (!activeOfficerSession && isRegistrationClosed()) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "REGISTRATION_CLOSED",
+          message: REGISTRATION_CLOSED_MESSAGE,
+        },
+        { status: 403 }
       );
     }
 

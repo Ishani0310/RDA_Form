@@ -3,6 +3,12 @@
 import React, { useState, useEffect, useRef, useCallback, use } from "react";
 import RegisterPage from "../page";
 import ConsultantRegistrationForm from "@/components/forms/ConsultantRegistrationForm";
+import { RegistrationClosedNotice } from "@/components/forms/RegistrationClosedNotice";
+import { useRegistrationClosed } from "@/hooks/useRegistrationClosed";
+import {
+  isRegistrationClosed,
+  REGISTRATION_CLOSED_MESSAGE,
+} from "@/lib/registration-deadline";
 import {
   Building2,
   Phone,
@@ -467,6 +473,8 @@ export default function DynamicRegistrationPage({ params }: DynamicRegistrationP
 function CustomFormRegistrationPortal({ slug }: { slug: string }) {
   const [lang, setLang] = useState<Language>("en");
   const t = TRANSLATIONS[lang];
+  const registrationClosed = useRegistrationClosed();
+  const [isAdminUrlParam, setIsAdminUrlParam] = useState<boolean>(false);
 
   const [questionnaire, setQuestionnaire] = useState<IQuestionnaireData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -580,6 +588,7 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
           try {
             const params = new URLSearchParams(window.location.search);
             const urlToken = (params.get("token") || params.get("ref") || params.get("reference") || "").trim();
+            setIsAdminUrlParam(params.get("admin") === "true" || params.get("mode") === "admin");
             setIsEmbedMode(params.get("embed") === "true");
             const storedRaw = window.localStorage.getItem(storageKey);
             const storedParsed = storedRaw ? JSON.parse(storedRaw) : null;
@@ -880,7 +889,7 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
 
   // Background auto-save draft handler
   const performDraftSave = useCallback(async () => {
-    if (isAdminEditMode || isSubmittingRef.current || isRestoringRef.current || submissionSuccess) return;
+    if (isAdminEditMode || isSubmittingRef.current || isRestoringRef.current || submissionSuccess || isRegistrationClosed()) return;
     const cleanOrg = (formData.organizationName || "").trim();
     const cleanEmail = (formData.email || "").trim().toLowerCase();
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
@@ -1193,6 +1202,10 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
     e.preventDefault();
     if (isAdminEditMode) {
       await handleAdminSave();
+      return;
+    }
+    if (isRegistrationClosed()) {
+      alert(REGISTRATION_CLOSED_MESSAGE);
       return;
     }
     if (!validate()) return;
@@ -1556,6 +1569,15 @@ function CustomFormRegistrationPortal({ slug }: { slug: string }) {
           </p>
         </div>
       </div>
+    );
+  }
+
+  // DEADLINE ENFORCEMENT VIEW
+  if (registrationClosed && !isAdminEditMode && !isAdminUrlParam) {
+    return (
+      <RegistrationClosedNotice
+        formLabel={questionnaire?.title || "Form 02 — Materials, Labour & Equipment Suppliers"}
+      />
     );
   }
 

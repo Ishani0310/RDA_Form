@@ -3,6 +3,12 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { RegistrationClosedNotice } from "@/components/forms/RegistrationClosedNotice";
+import { useRegistrationClosed } from "@/hooks/useRegistrationClosed";
+import {
+  isRegistrationClosed,
+  REGISTRATION_CLOSED_MESSAGE,
+} from "@/lib/registration-deadline";
 import {
   Briefcase,
   Users,
@@ -91,6 +97,8 @@ export default function ConsultantRegistrationForm() {
   const [emailUniqueError, setEmailUniqueError] = useState<string | null>(null);
 
   // Admin Live Edit Mode state (verified server-side via officer session)
+  const registrationClosed = useRegistrationClosed();
+  const [isAdminUrlParam, setIsAdminUrlParam] = useState<boolean>(false);
   const [isAdminEditMode, setIsAdminEditMode] = useState<boolean>(false);
   const [isEmbedMode, setIsEmbedMode] = useState<boolean>(false);
   const [adminTargetRef, setAdminTargetRef] = useState<string>("");
@@ -121,6 +129,7 @@ export default function ConsultantRegistrationForm() {
         const params = new URLSearchParams(window.location.search);
         const urlToken = (params.get("token") || params.get("ref") || params.get("reference") || "").trim();
         const embedParam = params.get("embed") === "true";
+        setIsAdminUrlParam(params.get("admin") === "true" || params.get("mode") === "admin");
         setIsEmbedMode(embedParam);
 
         const storedRaw = window.localStorage.getItem(storageKey);
@@ -288,7 +297,7 @@ export default function ConsultantRegistrationForm() {
   ]);
 
   const performDraftSave = useCallback(async () => {
-    if (isAdminEditMode || isSubmittingRef.current || isRestoringRef.current || submittedRef) return;
+    if (isAdminEditMode || isSubmittingRef.current || isRestoringRef.current || submittedRef || isRegistrationClosed()) return;
     const cleanOrg = organizationName.trim();
     const cleanEmail = email.trim().toLowerCase();
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
@@ -666,6 +675,10 @@ export default function ConsultantRegistrationForm() {
       await handleAdminSave();
       return;
     }
+    if (isRegistrationClosed()) {
+      setErrorMsg(REGISTRATION_CLOSED_MESSAGE);
+      return;
+    }
     setErrorMsg(null);
 
     if (!validate()) {
@@ -882,6 +895,10 @@ export default function ConsultantRegistrationForm() {
         </div>
       </div>
     );
+  }
+
+  if (registrationClosed && !isAdminEditMode && !loadingInitialRecord && !isAdminUrlParam) {
+    return <RegistrationClosedNotice formLabel="Form 03 — Consultancy Firms & Specialists" />;
   }
 
   return (
@@ -1120,7 +1137,7 @@ export default function ConsultantRegistrationForm() {
               <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-1 lg:pt-0 border-t border-slate-200/60 lg:border-t-0 shrink-0">
                 <span className="inline-flex items-center gap-1.5 font-bold text-rose-700 bg-rose-50 px-2.5 py-1 sm:px-3 sm:py-1 rounded-lg border border-rose-200/80 text-[11px] sm:text-xs shadow-2xs whitespace-nowrap">
                   <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                  <span>Deadline: Sunday, 06 Dec 2026 (Before 12.00 PM)</span>
+                  <span>Deadline: Sunday, 06 Dec 2026 (Before 11.00 AM)</span>
                 </span>
                 <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-slate-600 shrink-0">
                   <span className="hidden sm:inline">
@@ -1183,7 +1200,7 @@ export default function ConsultantRegistrationForm() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1.5 text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                         <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                        <strong>Deadline:</strong> <strong className="font-black text-rose-900">Sunday, 06 December 2026 (Before 12.00 PM)</strong>
+                        <strong>Deadline:</strong> <strong className="font-black text-rose-900">Sunday, 06 December 2026 (Before 11.00 AM)</strong>
                       </span>
                     </div>
                     <div className="pt-1 text-[11px] text-slate-500 border-t border-slate-200">

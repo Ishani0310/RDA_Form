@@ -46,6 +46,12 @@ import {
   ExternalLink,
 } from "lucide-react";
 import Link from "next/link";
+import { RegistrationClosedNotice } from "@/components/forms/RegistrationClosedNotice";
+import { useRegistrationClosed } from "@/hooks/useRegistrationClosed";
+import {
+  isRegistrationClosed,
+  REGISTRATION_CLOSED_MESSAGE,
+} from "@/lib/registration-deadline";
 import { generateSubmissionHtml } from "@/lib/submission-html";
 import { evaluateConditionalRule } from "@/components/dynamic-form/DynamicFormRenderer";
 import {
@@ -367,6 +373,7 @@ function mapServerErrorMessageToField(message: string): { key: string; message: 
 
 function RegisterForm() {
   const searchParams = useSearchParams();
+  const registrationClosed = useRegistrationClosed();
   const tokenFromUrl = searchParams.get("token") || "";
   const refFromUrl = searchParams.get("ref") || searchParams.get("reference") || "";
   const isAdminParam = searchParams.get("admin") === "true" || searchParams.get("mode") === "admin";
@@ -1469,6 +1476,15 @@ function RegisterForm() {
   };
 
   const performDraftSave = async (isAutoSave = false): Promise<boolean> => {
+    if (!isAdminVerifiedSession && isRegistrationClosed()) {
+      if (!isAutoSave) {
+        setFormAlert({
+          type: "error",
+          message: REGISTRATION_CLOSED_MESSAGE,
+        });
+      }
+      return false;
+    }
     if (isReadOnly && !isAdminVerifiedSession) {
       if (!isAutoSave) {
         setFormAlert({
@@ -1854,6 +1870,14 @@ function RegisterForm() {
   };
 
   const handleSubmitFinal = async () => {
+    if (!isAdminVerifiedSession && isRegistrationClosed()) {
+      setShowReviewModal(false);
+      setFormAlert({
+        type: "error",
+        message: REGISTRATION_CLOSED_MESSAGE,
+      });
+      return;
+    }
     setLoading(true);
     setFormAlert(null);
     setModalDeclarationError(null);
@@ -2725,6 +2749,10 @@ function RegisterForm() {
     );
   }
 
+  if (registrationClosed && !isAdminVerifiedSession && !(isAdminParam && !hasCheckedDrafts)) {
+    return <RegistrationClosedNotice formLabel="Form 01 — Civil Works Contractors" />;
+  }
+
   return (
     <div className={`w-full ${isEmbedParam ? "max-w-5xl mx-auto py-4 px-3 sm:px-6" : "max-w-4xl mx-auto my-4 sm:my-8 lg:my-12 px-3 sm:px-4 lg:px-6"} space-y-4 sm:space-y-6 min-w-0`}>
       {/* Administrator Edit Mode Top Action Bar */}
@@ -2945,7 +2973,7 @@ function RegisterForm() {
             <div className="flex items-center justify-between sm:justify-end gap-2.5 pt-1 lg:pt-0 border-t border-slate-200/60 lg:border-t-0 shrink-0">
               <span className="inline-flex items-center gap-1.5 font-bold text-rose-700 bg-rose-50 px-2.5 py-1 sm:px-3 sm:py-1 rounded-lg border border-rose-200/80 text-[11px] sm:text-xs shadow-2xs whitespace-nowrap">
                 <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                <span>Deadline: Sunday, 06 Dec 2026 (Before 12.00 PM)</span>
+                <span>Deadline: Sunday, 06 Dec 2026 (Before 11.00 AM)</span>
               </span>
               <div className="flex items-center gap-1 text-[11px] sm:text-xs font-semibold text-slate-600 shrink-0">
                 <span className="hidden sm:inline">{showWorkshopInfo ? "Hide Details" : "View Details"}</span>
@@ -3005,7 +3033,7 @@ function RegisterForm() {
                     </span>
                     <span className="inline-flex items-center gap-1.5 text-rose-700 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                       <Clock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                      <strong>Deadline:</strong> <strong className="font-black text-rose-900">Sunday, 06 December 2026 (Before 12.00 PM)</strong>
+                      <strong>Deadline:</strong> <strong className="font-black text-rose-900">Sunday, 06 December 2026 (Before 11.00 AM)</strong>
                     </span>
                   </div>
 

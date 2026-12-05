@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limiter";
 import { getCurrentOfficerSession } from "@/lib/auth";
+import {
+  isRegistrationClosed,
+  REGISTRATION_CLOSED_MESSAGE,
+} from "@/lib/registration-deadline";
 import { getVerifiedCustomerSubmissionIds } from "@/lib/customer-lookup-auth";
 import {
   saveOrUpdateDraft,
@@ -78,6 +82,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, message: "Rate limit exceeded. Please wait a minute before making further updates." },
         { status: 429 }
+      );
+    }
+
+    const activeOfficerSession = await getCurrentOfficerSession();
+    if (!activeOfficerSession && isRegistrationClosed()) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "REGISTRATION_CLOSED",
+          message: REGISTRATION_CLOSED_MESSAGE,
+        },
+        { status: 403 }
       );
     }
 
