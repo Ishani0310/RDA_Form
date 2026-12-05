@@ -42,6 +42,11 @@ interface ExcludedDraftItem {
 interface DraftReminderSummary {
   provider: "gmail" | "resend" | "smtp" | "simulated";
   isResendTestMode: boolean;
+  hasSmtpFallback?: boolean;
+  gmailAuthValid?: boolean;
+  gmailAuthError?: string | null;
+  gmailSenderEmail?: string | null;
+  gmailSource?: string | null;
   registrationClosed: boolean;
   deadlineLabel: string;
   stats: {
@@ -208,11 +213,13 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
             <>
               {/* Provider & Warning Banner */}
               <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-semibold text-slate-600">Active Mail Provider:</span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10.5px] font-extrabold uppercase ${
-                      summary.provider === "gmail" || summary.provider === "smtp"
+                      summary.provider === "gmail" && summary.gmailAuthValid === false && !summary.hasSmtpFallback
+                        ? "bg-rose-100 text-rose-800 border border-rose-300"
+                        : summary.provider === "gmail" || summary.provider === "smtp"
                         ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
                         : summary.isResendTestMode
                         ? "bg-amber-100 text-amber-900 border border-amber-300"
@@ -222,18 +229,69 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
                     }`}
                   >
                     {summary.provider}
+                    {summary.provider === "gmail" && summary.gmailAuthValid === false && !summary.hasSmtpFallback
+                      ? " • Expired / Revoked"
+                      : summary.provider === "gmail" && summary.gmailAuthValid
+                      ? " • Verified"
+                      : ""}
                   </span>
+                  {summary.provider === "gmail" && summary.gmailSenderEmail && (
+                    <span className="text-[11px] font-mono text-slate-500">
+                      ({summary.gmailSenderEmail})
+                    </span>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={loadRecipients}
-                  disabled={loading || sending}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-900 hover:underline cursor-pointer"
-                >
-                  <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-                  <span>Refresh List</span>
-                </button>
+                <div className="flex items-center gap-3">
+                  {summary.provider === "gmail" && (
+                    <a
+                      href="/api/admin/gmail/auth"
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-900 hover:underline"
+                    >
+                      <span>Reconnect Gmail</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={loadRecipients}
+                    disabled={loading || sending}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-900 hover:underline cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+                    <span>Refresh List</span>
+                  </button>
+                </div>
               </div>
+
+              {summary.provider === "gmail" && summary.gmailAuthValid === false && !summary.hasSmtpFallback && (
+                <div className="p-3.5 bg-rose-50 border border-rose-300 rounded-xl text-rose-950 flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-2 text-[11.5px] flex-1">
+                    <div className="font-bold text-rose-900">
+                      Gmail Authorization Expired / Revoked ({summary.gmailAuthError || "Token has been expired or revoked."})
+                    </div>
+                    <p>
+                      Google rejected the stored Gmail refresh token. Please click <strong>Reconnect Gmail Account Now</strong> and sign in with your RDA Gmail account before sending emails.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href="/api/admin/gmail/auth"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b1f3a] hover:bg-blue-950 text-white font-bold text-xs shadow-xs"
+                      >
+                        <span>Reconnect Gmail Account Now</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                      <Link
+                        href="/settings?tab=email"
+                        onClick={onClose}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 font-semibold text-xs border border-slate-300"
+                      >
+                        <span>Open Email Settings</span>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {summary.isResendTestMode && (
                 <div className="p-3.5 bg-amber-50 border border-amber-300 rounded-xl text-amber-950 flex items-start gap-2.5">
@@ -353,9 +411,19 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
                 const failedRows = (sendResult.results || []).filter((r) => !r.success);
                 const hasAnySent = (sendResult.sentCount || 0) > 0 || (sendResult.simulatedCount || 0) > 0;
                 const hasFailures = failedRows.length > 0 || (sendResult.failedCount || 0) > 0;
-                const isInvalidGrant = failedRows.some((r) =>
-                  String(r.error || "").toLowerCase().includes("invalid_grant")
-                );
+                const isInvalidGrant =
+                  failedRows.some((r) => {
+                    const errLower = String(r.error || "").toLowerCase();
+                    return (
+                      errLower.includes("invalid_grant") ||
+                      errLower.includes("expired") ||
+                      errLower.includes("revoked") ||
+                      errLower.includes("not authorized")
+                    );
+                  }) ||
+                  String(sendResult.message || "")
+                    .toLowerCase()
+                    .match(/invalid_grant|expired|revoked/) !== null;
 
                 return (
                   <div

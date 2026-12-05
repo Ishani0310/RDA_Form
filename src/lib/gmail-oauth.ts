@@ -311,6 +311,57 @@ export function createRawEmailMessage(params: {
 }
 
 /**
+ * Verifies live Gmail OAuth access-token refresh capability without sending an email.
+ */
+export async function verifyGmailAuthHealth(): Promise<{
+  valid: boolean;
+  senderEmail?: string;
+  source?: "database" | "env";
+  error?: string;
+}> {
+  const candidates = await getGmailCredentialCandidates();
+  if (candidates.length === 0) {
+    return {
+      valid: false,
+      error: "Gmail API is not authorized. Missing OAuth Client ID, Secret, or Refresh Token.",
+    };
+  }
+
+  let lastError = "Gmail OAuth verification failed.";
+  for (const creds of candidates) {
+    try {
+      const oauth2Client = new google.auth.OAuth2(
+        creds.clientId,
+        creds.clientSecret,
+        creds.redirectUri
+      );
+      oauth2Client.setCredentials({ refresh_token: creds.refreshToken });
+      const res = await oauth2Client.getAccessToken();
+      if (res && res.token) {
+        return {
+          valid: true,
+          senderEmail: creds.senderEmail,
+          source: creds.source,
+        };
+      }
+    } catch (err: any) {
+      lastError =
+        err?.response?.data?.error_description ||
+        err?.response?.data?.error?.message ||
+        err?.message ||
+        "Token has been expired or revoked.";
+    }
+  }
+
+  return {
+    valid: false,
+    senderEmail: candidates[0]?.senderEmail,
+    source: candidates[0]?.source,
+    error: lastError,
+  };
+}
+
+/**
  * Dispatches an email via the authorized Gmail API
  */
 export async function sendEmailViaGmailApi(params: {

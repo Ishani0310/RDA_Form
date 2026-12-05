@@ -7,6 +7,7 @@ import {
   resolveEmailProvider,
   sendDraftDeadlineReminderEmail,
 } from "@/lib/email-service";
+import { verifyGmailAuthHealth } from "@/lib/gmail-oauth";
 import { issueDraftResumeTokenForSubmission } from "@/lib/draft-service";
 import { generateDraftFormPdfBuffer } from "@/lib/draft-pdf";
 import { recordActivityLog } from "@/lib/audit";
@@ -246,6 +247,12 @@ async function collectDraftRecipients(request: NextRequest) {
     .replace(/^["']|["']$/g, "");
   const effectiveFrom = configuredFrom || "Road Development Authority <onboarding@resend.dev>";
   const isResendTestMode = provider === "resend" && effectiveFrom.toLowerCase().includes("resend.dev");
+  const hasSmtpFallback = Boolean(
+    (process.env.SMTP_USER || process.env.GMAIL_USER || "").trim() &&
+      (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "").trim()
+  );
+
+  const gmailHealth = provider === "gmail" ? await verifyGmailAuthHealth() : null;
 
   const alreadyRemindedCount = recipients.filter((r) => Boolean(r.remindedAt)).length;
   const pendingCount = recipients.length - alreadyRemindedCount;
@@ -255,6 +262,11 @@ async function collectDraftRecipients(request: NextRequest) {
     rawDraftById,
     provider,
     isResendTestMode,
+    hasSmtpFallback,
+    gmailAuthValid: gmailHealth ? gmailHealth.valid : true,
+    gmailAuthError: gmailHealth && !gmailHealth.valid ? gmailHealth.error || "Token has been expired or revoked." : null,
+    gmailSenderEmail: gmailHealth?.senderEmail || null,
+    gmailSource: gmailHealth?.source || null,
     registrationClosed: isRegistrationClosed(),
     deadlineLabel: REGISTRATION_DEADLINE_LONG,
     stats: {
@@ -335,6 +347,31 @@ async function handleSendReminders(
       failedCount: 0,
       results: [],
     });
+  }
+
+  if (summary.provider === "gmail" && !summary.gmailAuthValid && !summary.hasSmtpFallback) {
+    return NextResponse.json(
+      {
+        success: false,
+        authError: true,
+        code: "GMAIL_AUTH_EXPIRED",
+        provider: summary.provider,
+        message: `Gmail authorization failed (${summary.gmailAuthError || "Token has been expired or revoked."}). Click "Reconnect Gmail Account Now" and try again.`,
+        sentCount: 0,
+        simulatedCount: 0,
+        failedCount: targets.length,
+        results: targets.slice(0, 5).map((t) => ({
+          id: t.id,
+          reference: t.reference,
+          organizationName: t.organizationName,
+          email: t.email,
+          success: false,
+          provider: "gmail",
+          error: summary.gmailAuthError || "Token has been expired or revoked.",
+        })),
+      },
+      { status: 400 }
+    );
   }
 
   const results: Array<{
