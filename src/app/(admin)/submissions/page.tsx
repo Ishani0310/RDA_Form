@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   FileCheck2,
@@ -64,6 +65,9 @@ interface FormattedSubmission {
   createdAt?: string;
   updatedAt?: string;
   submittedAt?: string | null;
+  createdAtTime?: string;
+  updatedAtTime?: string;
+  submittedAtTime?: string | null;
   reviewedBy: string;
   reviewNotes: string | null;
   editRequested?: boolean;
@@ -148,10 +152,10 @@ const isConsultantSubmission = (s?: {
   const slug = (s.formSlug || "").toLowerCase();
   return Boolean(
     refLower.startsWith("consultant-") ||
-      s.formId === "RDA-CONSULTANT-Q" ||
-      ["consultant", "consultor", "form3", "form-3"].includes(slug) ||
-      s.category === "Consultant" ||
-      s.questionnaireData?.participantCategory === "Consultant"
+    s.formId === "RDA-CONSULTANT-Q" ||
+    ["consultant", "consultor", "form3", "form-3"].includes(slug) ||
+    s.category === "Consultant" ||
+    s.questionnaireData?.participantCategory === "Consultant"
   );
 };
 
@@ -168,10 +172,10 @@ const isSupplierSubmission = (s?: {
   const slug = (s.formSlug || "").toLowerCase();
   return Boolean(
     refLower.startsWith("supplier-") ||
-      s.formId === "RDA-SUPPLIER-Q" ||
-      slug === "supplier" ||
-      s.category === "Supplier" ||
-      s.questionnaireData?.participantCategory === "Supplier"
+    s.formId === "RDA-SUPPLIER-Q" ||
+    slug === "supplier" ||
+    s.category === "Supplier" ||
+    s.questionnaireData?.participantCategory === "Supplier"
   );
 };
 
@@ -182,8 +186,8 @@ const getSubmissionFormUrl = (
   const basePath = isConsultantSubmission(s)
     ? "/register/consultant"
     : isSupplierSubmission(s)
-    ? "/register/supplier"
-    : "/register";
+      ? "/register/supplier"
+      : "/register";
   const query = new URLSearchParams({ ref: s.ref });
   if (params.admin) query.set("admin", "true");
   if (params.embed) query.set("embed", "true");
@@ -253,7 +257,7 @@ function SubmissionsContent() {
           setQuestionnaireSchema(d.questionnaire);
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         setIsLoadingSchema(false);
       });
@@ -303,7 +307,7 @@ function SubmissionsContent() {
         .then((d) => {
           if (d.success && d.questionnaire) setQuestionnaireSchema(d.questionnaire);
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => setIsLoadingSchema(false));
     }
 
@@ -616,22 +620,22 @@ function SubmissionsContent() {
           prev.map((s) =>
             s.id === submissionId
               ? {
-                  ...s,
-                  isViewed: markSeen,
-                  viewedAt: data.data.viewedAt,
-                  viewedByName: data.data.viewedByName,
-                }
+                ...s,
+                isViewed: markSeen,
+                viewedAt: data.data.viewedAt,
+                viewedByName: data.data.viewedByName,
+              }
               : s
           )
         );
         setSelectedSub((prev) =>
           prev && prev.id === submissionId
             ? {
-                ...prev,
-                isViewed: markSeen,
-                viewedAt: data.data.viewedAt,
-                viewedByName: data.data.viewedByName,
-              }
+              ...prev,
+              isViewed: markSeen,
+              viewedAt: data.data.viewedAt,
+              viewedByName: data.data.viewedByName,
+            }
             : prev
         );
         setCounts((prev) => ({
@@ -675,12 +679,12 @@ function SubmissionsContent() {
           prev.map((s) =>
             s.id === sub.id
               ? {
-                  ...s,
-                  status: "Draft",
-                  editRequested: false,
-                  editRequestReason: null,
-                  editRequestedAt: null,
-                }
+                ...s,
+                status: "Draft",
+                editRequested: false,
+                editRequestReason: null,
+                editRequestedAt: null,
+              }
               : s
           )
         );
@@ -688,12 +692,12 @@ function SubmissionsContent() {
           setSelectedSub((prev) =>
             prev
               ? {
-                  ...prev,
-                  status: "Draft",
-                  editRequested: false,
-                  editRequestReason: null,
-                  editRequestedAt: null,
-                }
+                ...prev,
+                status: "Draft",
+                editRequested: false,
+                editRequestReason: null,
+                editRequestedAt: null,
+              }
               : null
           );
         }
@@ -760,11 +764,11 @@ function SubmissionsContent() {
         if (initialRef && !hasAutoOpenedRef) {
           const match = Array.isArray(data.data)
             ? data.data.find(
-                (s: FormattedSubmission) =>
-                  s.ref?.toLowerCase() === initialRef.toLowerCase() ||
-                  s.id === initialRef ||
-                  s.regNo?.toLowerCase() === initialRef.toLowerCase()
-              )
+              (s: FormattedSubmission) =>
+                s.ref?.toLowerCase() === initialRef.toLowerCase() ||
+                s.id === initialRef ||
+                s.regNo?.toLowerCase() === initialRef.toLowerCase()
+            )
             : null;
 
           if (match) {
@@ -783,7 +787,7 @@ function SubmissionsContent() {
                   setHasAutoOpenedRef(true);
                 }
               })
-              .catch(() => {});
+              .catch(() => { });
           }
         }
       } else {
@@ -906,7 +910,7 @@ function SubmissionsContent() {
     } catch {
       try {
         printTab.close();
-      } catch {}
+      } catch { }
       alert("Failed to compile all forms PDF. Please try again.");
     } finally {
       setIsExportingAllPdf(false);
@@ -1067,10 +1071,10 @@ function SubmissionsContent() {
         const reg =
           q.ictadRegistrationNumber ||
           (s.regNo &&
-          !s.regNo.startsWith("DFT-") &&
-          !s.regNo.startsWith("REG-") &&
-          s.regNo !== "N/A" &&
-          s.regNo !== "Not Registered"
+            !s.regNo.startsWith("DFT-") &&
+            !s.regNo.startsWith("REG-") &&
+            s.regNo !== "N/A" &&
+            s.regNo !== "Not Registered"
             ? s.regNo
             : "");
         const prov =
@@ -1097,8 +1101,8 @@ function SubmissionsContent() {
         // Supply capacities
         const capacities = q.supplierDetails?.supplyCapacities
           ? Object.entries(q.supplierDetails.supplyCapacities)
-              .map(([mat, val]: any) => `${mat}: ${val?.quantity || ""} ${val?.unit || ""}`)
-              .join("; ")
+            .map(([mat, val]: any) => `${mat}: ${val?.quantity || ""} ${val?.unit || ""}`)
+            .join("; ")
           : "";
 
         // Preferable districts
@@ -1137,9 +1141,9 @@ function SubmissionsContent() {
           s.status,
           s.isViewed ? "Seen / Checked" : "Unseen",
           s.viewedByName || "",
-          s.createdAt || "",
-          s.updatedAt || "",
-          s.submittedAt || "",
+          s.createdAtTime || s.createdAt || "",
+          s.updatedAtTime || s.updatedAt || "",
+          s.submittedAtTime || s.submittedAt || "",
 
           q.contactNumber || "",
           q.email || "",
@@ -1352,6 +1356,14 @@ function SubmissionsContent() {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <Link
+            href="/recent-registrations"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#0b1f3a] hover:bg-blue-950 rounded-lg shadow-sm transition-all"
+            title="View and export newly filled registrations sorted by exact date and time"
+          >
+            <Clock className="w-3.5 h-3.5 text-amber-300" />
+            <span>Newly Filled (By Time)</span>
+          </Link>
           <button
             type="button"
             onClick={() => setShowDraftReminderModal(true)}
@@ -1447,16 +1459,14 @@ function SubmissionsContent() {
             setReviewFilter("all");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-            status === "All Statuses" && reviewFilter === "all"
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${status === "All Statuses" && reviewFilter === "all"
               ? "bg-blue-950 text-white shadow-sm"
               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
+            }`}
         >
           <span>All Registrations</span>
-          <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-            status === "All Statuses" && reviewFilter === "all" ? "bg-blue-800 text-blue-100" : "bg-slate-200 text-slate-700"
-          }`}>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${status === "All Statuses" && reviewFilter === "all" ? "bg-blue-800 text-blue-100" : "bg-slate-200 text-slate-700"
+            }`}>
             {counts.all}
           </span>
         </button>
@@ -1468,17 +1478,15 @@ function SubmissionsContent() {
             setReviewFilter(reviewFilter === "unseen" ? "all" : "unseen");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-            reviewFilter === "unseen"
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${reviewFilter === "unseen"
               ? "bg-amber-600 text-white shadow-sm"
               : "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-          }`}
+            }`}
         >
           <EyeOff className="w-3.5 h-3.5" />
           <span>Unseen / Not Checked</span>
-          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-            reviewFilter === "unseen" ? "bg-amber-700 text-white" : "bg-amber-200 text-amber-900"
-          }`}>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${reviewFilter === "unseen" ? "bg-amber-700 text-white" : "bg-amber-200 text-amber-900"
+            }`}>
             {counts.unseen ?? 0}
           </span>
         </button>
@@ -1490,17 +1498,15 @@ function SubmissionsContent() {
             setReviewFilter(reviewFilter === "seen" ? "all" : "seen");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-            reviewFilter === "seen"
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${reviewFilter === "seen"
               ? "bg-emerald-700 text-white shadow-sm"
               : "bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100"
-          }`}
+            }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5" />
           <span>Seen / Checked</span>
-          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-            reviewFilter === "seen" ? "bg-emerald-800 text-white" : "bg-emerald-200 text-emerald-900"
-          }`}>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${reviewFilter === "seen" ? "bg-emerald-800 text-white" : "bg-emerald-200 text-emerald-900"
+            }`}>
             {counts.seen ?? 0}
           </span>
         </button>
@@ -1512,17 +1518,15 @@ function SubmissionsContent() {
             setReviewFilter("all");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-            status === "submitted" && reviewFilter === "all"
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${status === "submitted" && reviewFilter === "all"
               ? "bg-blue-900 text-white shadow-sm"
               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
+            }`}
         >
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
           <span>Submitted</span>
-          <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-            status === "submitted" && reviewFilter === "all" ? "bg-blue-800 text-blue-100" : "bg-slate-200 text-slate-700"
-          }`}>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${status === "submitted" && reviewFilter === "all" ? "bg-blue-800 text-blue-100" : "bg-slate-200 text-slate-700"
+            }`}>
             {counts.submitted}
           </span>
         </button>
@@ -1534,17 +1538,15 @@ function SubmissionsContent() {
             setReviewFilter("all");
             setPage(1);
           }}
-          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-            status === "draft"
+          className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${status === "draft"
               ? "bg-amber-700 text-white shadow-sm"
               : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-          }`}
+            }`}
         >
           <Clock className="w-3.5 h-3.5 text-amber-300" />
           <span>Drafts</span>
-          <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-            status === "draft" ? "bg-amber-800 text-amber-100" : "bg-slate-200 text-slate-700"
-          }`}>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${status === "draft" ? "bg-amber-800 text-amber-100" : "bg-slate-200 text-slate-700"
+            }`}>
             {counts.draft}
           </span>
         </button>
@@ -1557,17 +1559,15 @@ function SubmissionsContent() {
               setReviewFilter("all");
               setPage(1);
             }}
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
-              status === "edit_requested"
+            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${status === "edit_requested"
                 ? "bg-amber-600 text-white shadow-sm"
                 : "bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100"
-            }`}
+              }`}
           >
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
             <span>Edit Requested</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-              status === "edit_requested" ? "bg-amber-800 text-amber-100" : "bg-amber-200 text-amber-950 font-black"
-            }`}>
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${status === "edit_requested" ? "bg-amber-800 text-amber-100" : "bg-amber-200 text-amber-950 font-black"
+              }`}>
               {counts.editRequested}
             </span>
           </button>
@@ -1736,11 +1736,10 @@ function SubmissionsContent() {
                 {submissions.map((s) => (
                   <tr
                     key={s.id}
-                    className={`transition-colors ${
-                      s.isViewed
+                    className={`transition-colors ${s.isViewed
                         ? "hover:bg-slate-50/75"
                         : "bg-amber-50/25 hover:bg-amber-50/50 border-l-4 border-l-amber-500 font-medium"
-                    }`}
+                      }`}
                   >
                     <td className="px-4 py-3.5 font-mono font-bold text-blue-950">
                       <div className="flex items-center gap-2">
@@ -1814,11 +1813,17 @@ function SubmissionsContent() {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 text-slate-600 font-mono text-[11px]">{s.createdAt || "—"}</td>
-                    <td className="px-4 py-3.5 text-slate-600 font-mono text-[11px]">{s.updatedAt || s.createdAt || "—"}</td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-4 py-3.5 text-slate-600 font-mono text-[11px] whitespace-nowrap">
+                      {s.createdAtTime || s.createdAt || "—"}
+                    </td>
+                    <td className="px-4 py-3.5 text-slate-700 font-mono text-[11px] font-semibold whitespace-nowrap">
+                      {s.updatedAtTime || s.updatedAt || s.createdAt || "—"}
+                    </td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       {s.submittedAt ? (
-                        <span className="font-bold text-emerald-800 font-mono text-[11px]">{s.submittedAt}</span>
+                        <span className="font-bold text-emerald-800 font-mono text-[11px]">
+                          {s.submittedAtTime || s.submittedAt}
+                        </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200/80 font-semibold">
                           <Clock className="w-3 h-3 text-amber-500" /> Draft (Pending)
@@ -1859,11 +1864,10 @@ function SubmissionsContent() {
                             type="button"
                             onClick={() => handlePutAsDraft(s)}
                             disabled={isRevertingToDraft}
-                            className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-bold rounded-lg border transition-all ${
-                              s.editRequested
+                            className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-bold rounded-lg border transition-all ${s.editRequested
                                 ? "text-amber-950 bg-amber-200 hover:bg-amber-300 border-amber-400 shadow-2xs font-extrabold"
                                 : "text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-300"
-                            }`}
+                              }`}
                             title={
                               s.editRequested
                                 ? `Contractor requested edit: "${s.editRequestReason || "Amendments required"}". Click to approve & put as draft.`
@@ -1883,8 +1887,8 @@ function SubmissionsContent() {
                               isConsultantSubmission(s)
                                 ? "Open / Resume Consultant Form 03"
                                 : isSupplierSubmission(s)
-                                ? "Open / Resume Supplier Form 02"
-                                : "Open / Resume Contractor Form"
+                                  ? "Open / Resume Supplier Form 02"
+                                  : "Open / Resume Contractor Form"
                             }
                           >
                             <FileText className="w-3.5 h-3.5 text-purple-700" />
@@ -2192,145 +2196,145 @@ function SubmissionsContent() {
                 {selectedSub.questionnaireData.willParticipate === "Yes" &&
                   selectedSub.questionnaireData.participantCategory !== "Supplier" &&
                   selectedSub.questionnaireData.participant1?.fullName && (
-                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-                    <span className="font-bold text-slate-900 uppercase text-[11px] tracking-wide">
-                      Registered Attendees
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div className="p-2.5 bg-white rounded-lg border border-slate-200/80">
-                        <span className="text-[10px] font-bold text-blue-900 uppercase">Participant 1</span>
-                        <p className="font-bold text-slate-900">{selectedSub.questionnaireData.participant1.fullName}</p>
-                        <p className="text-slate-500 font-mono text-[11px]">
-                          {selectedSub.questionnaireData.participant1.designation} &bull; {selectedSub.questionnaireData.participant1.mobileNumber}
-                        </p>
-                      </div>
-                      {selectedSub.questionnaireData.participant2?.fullName && (
+                    <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                      <span className="font-bold text-slate-900 uppercase text-[11px] tracking-wide">
+                        Registered Attendees
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                         <div className="p-2.5 bg-white rounded-lg border border-slate-200/80">
-                          <span className="text-[10px] font-bold text-slate-700 uppercase">Participant 2 (Optional)</span>
-                          <p className="font-bold text-slate-900">{selectedSub.questionnaireData.participant2.fullName}</p>
+                          <span className="text-[10px] font-bold text-blue-900 uppercase">Participant 1</span>
+                          <p className="font-bold text-slate-900">{selectedSub.questionnaireData.participant1.fullName}</p>
                           <p className="text-slate-500 font-mono text-[11px]">
-                            {selectedSub.questionnaireData.participant2.designation} &bull; {selectedSub.questionnaireData.participant2.mobileNumber}
+                            {selectedSub.questionnaireData.participant1.designation} &bull; {selectedSub.questionnaireData.participant1.mobileNumber}
                           </p>
                         </div>
-                      )}
+                        {selectedSub.questionnaireData.participant2?.fullName && (
+                          <div className="p-2.5 bg-white rounded-lg border border-slate-200/80">
+                            <span className="text-[10px] font-bold text-slate-700 uppercase">Participant 2 (Optional)</span>
+                            <p className="font-bold text-slate-900">{selectedSub.questionnaireData.participant2.fullName}</p>
+                            <p className="text-slate-500 font-mono text-[11px]">
+                              {selectedSub.questionnaireData.participant2.designation} &bull; {selectedSub.questionnaireData.participant2.mobileNumber}
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
                 {/* SUPPLIER DETAILS */}
                 {selectedSub.questionnaireData.willParticipate === "Yes" &&
                   selectedSub.questionnaireData.participantCategory === "Supplier" && (
-                  <div className="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40 space-y-3">
-                    <span className="font-bold text-purple-950 uppercase text-[11px] tracking-wide block">
-                      Supplier Production &amp; Material Capacity
-                    </span>
+                    <div className="p-3.5 rounded-xl border border-purple-200 bg-purple-50/40 space-y-3">
+                      <span className="font-bold text-purple-950 uppercase text-[11px] tracking-wide block">
+                        Supplier Production &amp; Material Capacity
+                      </span>
 
-                    {/* Single Representative */}
-                    {selectedSub.questionnaireData.participant1?.fullName && (
-                      <div className="p-2.5 bg-white rounded-lg border border-slate-200">
-                        <span className="text-[10px] font-bold text-purple-900 uppercase">Supplier Representative</span>
-                        <p className="font-bold text-slate-900">{selectedSub.questionnaireData.participant1.fullName}</p>
-                        <p className="text-slate-500 font-mono text-[11px]">
-                          {selectedSub.questionnaireData.participant1.designation} &bull; {selectedSub.questionnaireData.participant1.mobileNumber}
-                        </p>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <span className="text-slate-500 text-[10px] uppercase font-bold">Company Name</span>
-                        <p className="font-bold text-slate-900">
-                          {selectedSub.questionnaireData.supplierDetails?.companyName || selectedSub.contractor}
-                        </p>
-                      </div>
-                      {(selectedSub.questionnaireData.supplierDetails?.province ||
-                        selectedSub.questionnaireData.supplierDetails?.district ||
-                        selectedSub.questionnaireData.supplierDetails?.locationAddress) && (
-                        <div>
-                          <span className="text-slate-500 text-[10px] uppercase font-bold">Location &amp; Province</span>
-                          <p className="font-medium text-slate-800">
-                            {[
-                              selectedSub.questionnaireData.supplierDetails?.province,
-                              selectedSub.questionnaireData.supplierDetails?.district,
-                            ]
-                              .filter(Boolean)
-                              .join(" • ")}
+                      {/* Single Representative */}
+                      {selectedSub.questionnaireData.participant1?.fullName && (
+                        <div className="p-2.5 bg-white rounded-lg border border-slate-200">
+                          <span className="text-[10px] font-bold text-purple-900 uppercase">Supplier Representative</span>
+                          <p className="font-bold text-slate-900">{selectedSub.questionnaireData.participant1.fullName}</p>
+                          <p className="text-slate-500 font-mono text-[11px]">
+                            {selectedSub.questionnaireData.participant1.designation} &bull; {selectedSub.questionnaireData.participant1.mobileNumber}
                           </p>
-                          {selectedSub.questionnaireData.supplierDetails?.locationAddress && (
-                            <p className="text-[11px] text-slate-500 mt-0.5">
-                              {selectedSub.questionnaireData.supplierDetails.locationAddress}
-                            </p>
-                          )}
-                          {(selectedSub.questionnaireData.supplierDetails?.latitude || selectedSub.questionnaireData.supplierDetails?.longitude) && (
-                            <div className="mt-1 flex items-center gap-1.5 text-[11px] text-purple-900 font-mono">
-                              <span>📍 GPS: {selectedSub.questionnaireData.supplierDetails.latitude}, {selectedSub.questionnaireData.supplierDetails.longitude}</span>
-                              <a
-                                href={`https://www.google.com/maps?q=${selectedSub.questionnaireData.supplierDetails.latitude},${selectedSub.questionnaireData.supplierDetails.longitude}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-blue-600 underline font-sans text-[10px] ml-1 hover:text-blue-800"
-                              >
-                                View on Map ↗
-                              </a>
-                            </div>
-                          )}
                         </div>
                       )}
-                    </div>
 
-                    {/* Materials Supplied */}
-                    {selectedSub.questionnaireData.supplierDetails?.materialsSupplied && (
-                      <div className="pt-2 border-t border-purple-200/60">
-                        <span className="text-slate-500 text-[10px] uppercase font-bold">Supplied Materials:</span>
-                        <div className="flex flex-wrap gap-1.5 mt-1">
-                          {selectedSub.questionnaireData.supplierDetails.materialsSupplied.map((m: string) => (
-                            <span key={m} className="px-2 py-0.5 rounded bg-purple-100 text-purple-900 text-[11px] font-semibold">
-                              {m === "Other" && selectedSub.questionnaireData.supplierDetails?.materialsOther
-                                ? `Other (${selectedSub.questionnaireData.supplierDetails.materialsOther})`
-                                : m}
-                            </span>
-                          ))}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                          <span className="text-slate-500 text-[10px] uppercase font-bold">Company Name</span>
+                          <p className="font-bold text-slate-900">
+                            {selectedSub.questionnaireData.supplierDetails?.companyName || selectedSub.contractor}
+                          </p>
                         </div>
-                      </div>
-                    )}
-
-                    {/* Capacities Table */}
-                    {selectedSub.questionnaireData.supplierDetails?.supplyCapacities &&
-                      Object.keys(selectedSub.questionnaireData.supplierDetails.supplyCapacities).length > 0 && (
-                      <div className="pt-2 border-t border-purple-200/60">
-                        <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">
-                          Declared Supply / Production Capacities:
-                        </span>
-                        <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
-                          <table className="w-full text-left text-[11px]">
-                            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                              <tr>
-                                <th className="p-2">Material</th>
-                                <th className="p-2">Annual Capacity Quantity</th>
-                                <th className="p-2">Unit</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                              {Object.entries(selectedSub.questionnaireData.supplierDetails.supplyCapacities).map(
-                                ([mat, cap]: [string, any]) => (
-                                  <tr key={mat}>
-                                    <td className="p-2 font-medium text-slate-900">{mat}</td>
-                                    <td className="p-2 font-mono font-bold text-purple-950">
-                                      {cap?.quantity !== null && cap?.quantity !== undefined && cap?.quantity !== ""
-                                        ? cap.quantity
-                                        : "—"}
-                                    </td>
-                                    <td className="p-2 text-slate-600">{cap?.unit || "MT per year"}</td>
-                                  </tr>
-                                )
+                        {(selectedSub.questionnaireData.supplierDetails?.province ||
+                          selectedSub.questionnaireData.supplierDetails?.district ||
+                          selectedSub.questionnaireData.supplierDetails?.locationAddress) && (
+                            <div>
+                              <span className="text-slate-500 text-[10px] uppercase font-bold">Location &amp; Province</span>
+                              <p className="font-medium text-slate-800">
+                                {[
+                                  selectedSub.questionnaireData.supplierDetails?.province,
+                                  selectedSub.questionnaireData.supplierDetails?.district,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" • ")}
+                              </p>
+                              {selectedSub.questionnaireData.supplierDetails?.locationAddress && (
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  {selectedSub.questionnaireData.supplierDetails.locationAddress}
+                                </p>
                               )}
-                            </tbody>
-                          </table>
-                        </div>
+                              {(selectedSub.questionnaireData.supplierDetails?.latitude || selectedSub.questionnaireData.supplierDetails?.longitude) && (
+                                <div className="mt-1 flex items-center gap-1.5 text-[11px] text-purple-900 font-mono">
+                                  <span>📍 GPS: {selectedSub.questionnaireData.supplierDetails.latitude}, {selectedSub.questionnaireData.supplierDetails.longitude}</span>
+                                  <a
+                                    href={`https://www.google.com/maps?q=${selectedSub.questionnaireData.supplierDetails.latitude},${selectedSub.questionnaireData.supplierDetails.longitude}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-blue-600 underline font-sans text-[10px] ml-1 hover:text-blue-800"
+                                  >
+                                    View on Map ↗
+                                  </a>
+                                </div>
+                              )}
+                            </div>
+                          )}
                       </div>
-                    )}
-                  </div>
-                )}
+
+                      {/* Materials Supplied */}
+                      {selectedSub.questionnaireData.supplierDetails?.materialsSupplied && (
+                        <div className="pt-2 border-t border-purple-200/60">
+                          <span className="text-slate-500 text-[10px] uppercase font-bold">Supplied Materials:</span>
+                          <div className="flex flex-wrap gap-1.5 mt-1">
+                            {selectedSub.questionnaireData.supplierDetails.materialsSupplied.map((m: string) => (
+                              <span key={m} className="px-2 py-0.5 rounded bg-purple-100 text-purple-900 text-[11px] font-semibold">
+                                {m === "Other" && selectedSub.questionnaireData.supplierDetails?.materialsOther
+                                  ? `Other (${selectedSub.questionnaireData.supplierDetails.materialsOther})`
+                                  : m}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Capacities Table */}
+                      {selectedSub.questionnaireData.supplierDetails?.supplyCapacities &&
+                        Object.keys(selectedSub.questionnaireData.supplierDetails.supplyCapacities).length > 0 && (
+                          <div className="pt-2 border-t border-purple-200/60">
+                            <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">
+                              Declared Supply / Production Capacities:
+                            </span>
+                            <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                              <table className="w-full text-left text-[11px]">
+                                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                                  <tr>
+                                    <th className="p-2">Material</th>
+                                    <th className="p-2">Annual Capacity Quantity</th>
+                                    <th className="p-2">Unit</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {Object.entries(selectedSub.questionnaireData.supplierDetails.supplyCapacities).map(
+                                    ([mat, cap]: [string, any]) => (
+                                      <tr key={mat}>
+                                        <td className="p-2 font-medium text-slate-900">{mat}</td>
+                                        <td className="p-2 font-mono font-bold text-purple-950">
+                                          {cap?.quantity !== null && cap?.quantity !== undefined && cap?.quantity !== ""
+                                            ? cap.quantity
+                                            : "—"}
+                                        </td>
+                                        <td className="p-2 text-slate-600">{cap?.unit || "MT per year"}</td>
+                                      </tr>
+                                    )
+                                  )}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )}
+                    </div>
+                  )}
 
                 {/* Contractor Details */}
                 {selectedSub.questionnaireData.participantCategory === "Contractor" && (
@@ -2436,38 +2440,38 @@ function SubmissionsContent() {
                         selectedSub.questionnaireData.peakProductionRates.concrete !== null ||
                         selectedSub.questionnaireData.peakProductionRates.abc !== null
                       ) && (
-                        <div className="pt-2.5 border-t border-slate-200/80 space-y-1.5">
-                          <span className="text-slate-500 text-[10px] uppercase font-bold block">
-                            Peak Production Rate (12 Months within Last 10 Years):
-                          </span>
-                          <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                            <div className="p-2 bg-white rounded-lg border border-slate-200">
-                              <span className="text-[10px] text-slate-500 font-medium block">Asp (SQM)</span>
-                              <span className="font-bold text-slate-900 font-mono text-xs">
-                                {selectedSub.questionnaireData.peakProductionRates.asp !== null && selectedSub.questionnaireData.peakProductionRates.asp !== undefined
-                                  ? Number(selectedSub.questionnaireData.peakProductionRates.asp).toLocaleString()
-                                  : "—"}
-                              </span>
-                            </div>
-                            <div className="p-2 bg-white rounded-lg border border-slate-200">
-                              <span className="text-[10px] text-slate-500 font-medium block">Concrete (Cum)</span>
-                              <span className="font-bold text-slate-900 font-mono text-xs">
-                                {selectedSub.questionnaireData.peakProductionRates.concrete !== null && selectedSub.questionnaireData.peakProductionRates.concrete !== undefined
-                                  ? Number(selectedSub.questionnaireData.peakProductionRates.concrete).toLocaleString()
-                                  : "—"}
-                              </span>
-                            </div>
-                            <div className="p-2 bg-white rounded-lg border border-slate-200">
-                              <span className="text-[10px] text-slate-500 font-medium block">ABC (Cum)</span>
-                              <span className="font-bold text-slate-900 font-mono text-xs">
-                                {selectedSub.questionnaireData.peakProductionRates.abc !== null && selectedSub.questionnaireData.peakProductionRates.abc !== undefined
-                                  ? Number(selectedSub.questionnaireData.peakProductionRates.abc).toLocaleString()
-                                  : "—"}
-                              </span>
+                          <div className="pt-2.5 border-t border-slate-200/80 space-y-1.5">
+                            <span className="text-slate-500 text-[10px] uppercase font-bold block">
+                              Peak Production Rate (12 Months within Last 10 Years):
+                            </span>
+                            <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                              <div className="p-2 bg-white rounded-lg border border-slate-200">
+                                <span className="text-[10px] text-slate-500 font-medium block">Asp (SQM)</span>
+                                <span className="font-bold text-slate-900 font-mono text-xs">
+                                  {selectedSub.questionnaireData.peakProductionRates.asp !== null && selectedSub.questionnaireData.peakProductionRates.asp !== undefined
+                                    ? Number(selectedSub.questionnaireData.peakProductionRates.asp).toLocaleString()
+                                    : "—"}
+                                </span>
+                              </div>
+                              <div className="p-2 bg-white rounded-lg border border-slate-200">
+                                <span className="text-[10px] text-slate-500 font-medium block">Concrete (Cum)</span>
+                                <span className="font-bold text-slate-900 font-mono text-xs">
+                                  {selectedSub.questionnaireData.peakProductionRates.concrete !== null && selectedSub.questionnaireData.peakProductionRates.concrete !== undefined
+                                    ? Number(selectedSub.questionnaireData.peakProductionRates.concrete).toLocaleString()
+                                    : "—"}
+                                </span>
+                              </div>
+                              <div className="p-2 bg-white rounded-lg border border-slate-200">
+                                <span className="text-[10px] text-slate-500 font-medium block">ABC (Cum)</span>
+                                <span className="font-bold text-slate-900 font-mono text-xs">
+                                  {selectedSub.questionnaireData.peakProductionRates.abc !== null && selectedSub.questionnaireData.peakProductionRates.abc !== undefined
+                                    ? Number(selectedSub.questionnaireData.peakProductionRates.abc).toLocaleString()
+                                    : "—"}
+                                </span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      )}
+                        )}
                     </div>
 
                     {/* Ongoing Works (If hasOngoingContracts === "Yes") */}
@@ -2480,7 +2484,7 @@ function SubmissionsContent() {
                           <span className="text-slate-600 font-medium">Total Value of Outstanding Works (as at 01 Dec 2026):</span>
                           <span className="font-mono font-bold text-blue-950">
                             {selectedSub.questionnaireData.totalOutstandingValueLkrMillion !== null &&
-                            selectedSub.questionnaireData.totalOutstandingValueLkrMillion !== undefined
+                              selectedSub.questionnaireData.totalOutstandingValueLkrMillion !== undefined
                               ? `LKR ${Number(selectedSub.questionnaireData.totalOutstandingValueLkrMillion).toLocaleString()}`
                               : "LKR 0"}
                           </span>
@@ -2559,70 +2563,70 @@ function SubmissionsContent() {
                       selectedSub.questionnaireData.forecastedNationalProvincialKmPerYear ||
                       (Array.isArray(selectedSub.questionnaireData.preferableDistricts) &&
                         selectedSub.questionnaireData.preferableDistricts.length > 0)) && (
-                      <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
-                        <span className="font-bold text-emerald-950 uppercase text-[11px] tracking-wide block">
-                          Annual Capacity Forecast (2027) &amp; Operational Preferences
-                        </span>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                          {selectedSub.questionnaireData.forecastedCapacity2027 && (
-                            <div className="p-2.5 bg-white rounded-lg border border-emerald-200/80">
-                              <span className="text-[10px] text-slate-500 font-bold uppercase block">Forecasted 2027 Turnover</span>
-                              <span className="font-mono font-bold text-emerald-900 text-xs">
-                                LKR {Number(selectedSub.questionnaireData.forecastedCapacity2027).toLocaleString()} Million
-                              </span>
-                            </div>
-                          )}
-                          {selectedSub.questionnaireData.forecastedRuralRoadKmPerYear && (
-                            <div className="p-2.5 bg-white rounded-lg border border-emerald-200/80">
-                              <span className="text-[10px] text-slate-500 font-bold uppercase block">Rural Roads Capacity</span>
-                              <span className="font-mono font-bold text-emerald-900 text-xs">
-                                {selectedSub.questionnaireData.forecastedRuralRoadKmPerYear} Km/Year
-                              </span>
-                            </div>
-                          )}
-                          {selectedSub.questionnaireData.forecastedNationalProvincialKmPerYear && (
-                            <div className="p-2.5 bg-white rounded-lg border border-emerald-200/80">
-                              <span className="text-[10px] text-slate-500 font-bold uppercase block">National / Provincial Roads</span>
-                              <span className="font-mono font-bold text-emerald-900 text-xs">
-                                {selectedSub.questionnaireData.forecastedNationalProvincialKmPerYear} Km/Year
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                        {Array.isArray(selectedSub.questionnaireData.preferableDistricts) &&
-                          selectedSub.questionnaireData.preferableDistricts.length > 0 && (
-                          <div className="pt-2 border-t border-emerald-200/60">
-                            <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">
-                              Preferable Operating Districts:
-                            </span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {selectedSub.questionnaireData.preferableDistricts.map((dist: string) => (
-                                <span
-                                  key={dist}
-                                  className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[11px] font-semibold"
-                                >
-                                  📍 {dist}
+                        <div className="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-2">
+                          <span className="font-bold text-emerald-950 uppercase text-[11px] tracking-wide block">
+                            Annual Capacity Forecast (2027) &amp; Operational Preferences
+                          </span>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                            {selectedSub.questionnaireData.forecastedCapacity2027 && (
+                              <div className="p-2.5 bg-white rounded-lg border border-emerald-200/80">
+                                <span className="text-[10px] text-slate-500 font-bold uppercase block">Forecasted 2027 Turnover</span>
+                                <span className="font-mono font-bold text-emerald-900 text-xs">
+                                  LKR {Number(selectedSub.questionnaireData.forecastedCapacity2027).toLocaleString()} Million
                                 </span>
-                              ))}
-                            </div>
+                              </div>
+                            )}
+                            {selectedSub.questionnaireData.forecastedRuralRoadKmPerYear && (
+                              <div className="p-2.5 bg-white rounded-lg border border-emerald-200/80">
+                                <span className="text-[10px] text-slate-500 font-bold uppercase block">Rural Roads Capacity</span>
+                                <span className="font-mono font-bold text-emerald-900 text-xs">
+                                  {selectedSub.questionnaireData.forecastedRuralRoadKmPerYear} Km/Year
+                                </span>
+                              </div>
+                            )}
+                            {selectedSub.questionnaireData.forecastedNationalProvincialKmPerYear && (
+                              <div className="p-2.5 bg-white rounded-lg border border-emerald-200/80">
+                                <span className="text-[10px] text-slate-500 font-bold uppercase block">National / Provincial Roads</span>
+                                <span className="font-mono font-bold text-emerald-900 text-xs">
+                                  {selectedSub.questionnaireData.forecastedNationalProvincialKmPerYear} Km/Year
+                                </span>
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    )}
+                          {Array.isArray(selectedSub.questionnaireData.preferableDistricts) &&
+                            selectedSub.questionnaireData.preferableDistricts.length > 0 && (
+                              <div className="pt-2 border-t border-emerald-200/60">
+                                <span className="text-slate-500 text-[10px] uppercase font-bold block mb-1">
+                                  Preferable Operating Districts:
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {selectedSub.questionnaireData.preferableDistricts.map((dist: string) => (
+                                    <span
+                                      key={dist}
+                                      className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 text-[11px] font-semibold"
+                                    >
+                                      📍 {dist}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                        </div>
+                      )}
 
                     {/* Historical Litigation & Non-Performance */}
                     {(() => {
                       const histRecords = Array.isArray(selectedSub.questionnaireData.historicalLitigationRecords) && selectedSub.questionnaireData.historicalLitigationRecords.length > 0
                         ? selectedSub.questionnaireData.historicalLitigationRecords.filter((r: any) => r && r.litigationType && r.litigationType !== "None")
                         : selectedSub.questionnaireData.historicalLitigationType && selectedSub.questionnaireData.historicalLitigationType !== "None"
-                        ? [{
+                          ? [{
                             litigationType: selectedSub.questionnaireData.historicalLitigationType,
                             contractIdentification: selectedSub.questionnaireData.historicalContractIdentification,
                             employerName: selectedSub.questionnaireData.historicalEmployerName,
                             reason: selectedSub.questionnaireData.historicalReason,
                             matterDispute: selectedSub.questionnaireData.historicalMatterDispute,
                           }]
-                        : [];
+                          : [];
 
                       if (histRecords.length === 0) return null;
 
@@ -2677,44 +2681,44 @@ function SubmissionsContent() {
                         <span className="font-bold text-slate-900 uppercase text-[11px] tracking-wide">
                           Financial Performance Schedule (5 Financial Years)
                         </span>
-                        <div className="overflow-x-auto rounded-lg" style={{WebkitOverflowScrolling: 'touch'}}>
-                        <p className="text-[10px] text-slate-400 italic text-right sm:hidden mb-1">← Scroll →</p>
-                        <table className="w-full min-w-[640px] text-left text-[11px] border-collapse mt-1">
-                          <thead>
-                            <tr className="border-b border-slate-200 text-slate-500">
-                              <th className="py-1.5 px-2">Financial Year</th>
-                              <th className="py-1.5 px-2">Total Assets</th>
-                              <th className="py-1.5 px-2">Total Liabilities</th>
-                              <th className="py-1.5 px-2">Total Equity</th>
-                              <th className="py-1.5 px-2">Current Assets</th>
-                              <th className="py-1.5 px-2">Current Liab.</th>
-                              <th className="py-1.5 px-2">Working Cap.</th>
-                              <th className="py-1.5 px-2">Revenue</th>
-                              <th className="py-1.5 px-2">PBT</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 font-mono">
-                            {Object.entries(selectedSub.questionnaireData.financialStatements).map(([yr, vals]: [string, any]) => (
-                              <tr key={yr} className="hover:bg-slate-100/60">
-                                <td className="py-1 px-2 font-bold font-sans text-blue-950">{yr}</td>
-                                <td className="py-1 px-2">{vals?.totalAssets !== null ? Number(vals.totalAssets).toLocaleString() : "—"}</td>
-                                <td className="py-1 px-2">{vals?.totalLiabilities !== null ? Number(vals.totalLiabilities).toLocaleString() : "—"}</td>
-                                <td className={`py-1 px-2 ${vals?.totalEquity !== null && Number(vals.totalEquity) < 0 ? "text-rose-600 font-bold" : ""}`}>
-                                  {vals?.totalEquity !== null && vals?.totalEquity !== undefined ? Number(vals.totalEquity).toLocaleString() : "—"}
-                                </td>
-                                <td className="py-1 px-2">{vals?.currentAssets !== null && vals?.currentAssets !== undefined ? Number(vals.currentAssets).toLocaleString() : "—"}</td>
-                                <td className="py-1 px-2">{vals?.currentLiabilities !== null && vals?.currentLiabilities !== undefined ? Number(vals.currentLiabilities).toLocaleString() : "—"}</td>
-                                <td className={`py-1 px-2 ${vals?.workingCapital !== null && Number(vals.workingCapital) < 0 ? "text-rose-600 font-bold" : ""}`}>
-                                  {vals?.workingCapital !== null && vals?.workingCapital !== undefined ? Number(vals.workingCapital).toLocaleString() : "—"}
-                                </td>
-                                <td className="py-1 px-2">{vals?.totalRevenue !== null ? Number(vals.totalRevenue).toLocaleString() : "—"}</td>
-                                <td className={`py-1 px-2 ${vals?.profitBeforeTax < 0 ? "text-rose-600 font-bold" : ""}`}>
-                                  {vals?.profitBeforeTax !== null ? Number(vals.profitBeforeTax).toLocaleString() : "—"}
-                                </td>
+                        <div className="overflow-x-auto rounded-lg" style={{ WebkitOverflowScrolling: 'touch' }}>
+                          <p className="text-[10px] text-slate-400 italic text-right sm:hidden mb-1">← Scroll →</p>
+                          <table className="w-full min-w-[640px] text-left text-[11px] border-collapse mt-1">
+                            <thead>
+                              <tr className="border-b border-slate-200 text-slate-500">
+                                <th className="py-1.5 px-2">Financial Year</th>
+                                <th className="py-1.5 px-2">Total Assets</th>
+                                <th className="py-1.5 px-2">Total Liabilities</th>
+                                <th className="py-1.5 px-2">Total Equity</th>
+                                <th className="py-1.5 px-2">Current Assets</th>
+                                <th className="py-1.5 px-2">Current Liab.</th>
+                                <th className="py-1.5 px-2">Working Cap.</th>
+                                <th className="py-1.5 px-2">Revenue</th>
+                                <th className="py-1.5 px-2">PBT</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono">
+                              {Object.entries(selectedSub.questionnaireData.financialStatements).map(([yr, vals]: [string, any]) => (
+                                <tr key={yr} className="hover:bg-slate-100/60">
+                                  <td className="py-1 px-2 font-bold font-sans text-blue-950">{yr}</td>
+                                  <td className="py-1 px-2">{vals?.totalAssets !== null ? Number(vals.totalAssets).toLocaleString() : "—"}</td>
+                                  <td className="py-1 px-2">{vals?.totalLiabilities !== null ? Number(vals.totalLiabilities).toLocaleString() : "—"}</td>
+                                  <td className={`py-1 px-2 ${vals?.totalEquity !== null && Number(vals.totalEquity) < 0 ? "text-rose-600 font-bold" : ""}`}>
+                                    {vals?.totalEquity !== null && vals?.totalEquity !== undefined ? Number(vals.totalEquity).toLocaleString() : "—"}
+                                  </td>
+                                  <td className="py-1 px-2">{vals?.currentAssets !== null && vals?.currentAssets !== undefined ? Number(vals.currentAssets).toLocaleString() : "—"}</td>
+                                  <td className="py-1 px-2">{vals?.currentLiabilities !== null && vals?.currentLiabilities !== undefined ? Number(vals.currentLiabilities).toLocaleString() : "—"}</td>
+                                  <td className={`py-1 px-2 ${vals?.workingCapital !== null && Number(vals.workingCapital) < 0 ? "text-rose-600 font-bold" : ""}`}>
+                                    {vals?.workingCapital !== null && vals?.workingCapital !== undefined ? Number(vals.workingCapital).toLocaleString() : "—"}
+                                  </td>
+                                  <td className="py-1 px-2">{vals?.totalRevenue !== null ? Number(vals.totalRevenue).toLocaleString() : "—"}</td>
+                                  <td className={`py-1 px-2 ${vals?.profitBeforeTax < 0 ? "text-rose-600 font-bold" : ""}`}>
+                                    {vals?.profitBeforeTax !== null ? Number(vals.profitBeforeTax).toLocaleString() : "—"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
 
                         {selectedSub.questionnaireData.loanCommitments && (
@@ -2725,7 +2729,7 @@ function SubmissionsContent() {
                             </div>
                             <span className="font-mono font-bold text-blue-900 text-sm">
                               {selectedSub.questionnaireData.loanCommitments.twoYearRepaymentsDue2026To2028 !== null &&
-                              selectedSub.questionnaireData.loanCommitments.twoYearRepaymentsDue2026To2028 !== undefined
+                                selectedSub.questionnaireData.loanCommitments.twoYearRepaymentsDue2026To2028 !== undefined
                                 ? `LKR ${Number(selectedSub.questionnaireData.loanCommitments.twoYearRepaymentsDue2026To2028).toLocaleString()}`
                                 : "LKR 0 (None)"}
                             </span>
@@ -2740,26 +2744,26 @@ function SubmissionsContent() {
                 {(selectedSub.questionnaireData.mattersForDiscussion ||
                   (Array.isArray(selectedSub.questionnaireData.mattersForDiscussionList) &&
                     selectedSub.questionnaireData.mattersForDiscussionList.some((s: string) => s && s.trim()))) && (
-                  <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-                    <span className="font-bold text-slate-900 uppercase text-[11px] tracking-wide">
-                      Matters for Discussion (07 Dec 2026 Agenda)
-                    </span>
-                    {Array.isArray(selectedSub.questionnaireData.mattersForDiscussionList) &&
-                    selectedSub.questionnaireData.mattersForDiscussionList.filter((s: string) => s && s.trim()).length > 0 ? (
-                      <ol className="list-decimal list-inside space-y-1 text-slate-700 bg-white p-3 rounded border border-slate-200/80 leading-relaxed font-sans">
-                        {selectedSub.questionnaireData.mattersForDiscussionList
-                          .filter((s: string) => s && s.trim())
-                          .map((item: string, idx: number) => (
-                            <li key={idx} className="pl-1">{item}</li>
-                          ))}
-                      </ol>
-                    ) : (
-                      <p className="text-slate-700 italic bg-white p-3 rounded border border-slate-200/80 leading-relaxed">
-                        &ldquo;{selectedSub.questionnaireData.mattersForDiscussion}&rdquo;
-                      </p>
-                    )}
-                  </div>
-                )}
+                    <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                      <span className="font-bold text-slate-900 uppercase text-[11px] tracking-wide">
+                        Matters for Discussion (07 Dec 2026 Agenda)
+                      </span>
+                      {Array.isArray(selectedSub.questionnaireData.mattersForDiscussionList) &&
+                        selectedSub.questionnaireData.mattersForDiscussionList.filter((s: string) => s && s.trim()).length > 0 ? (
+                        <ol className="list-decimal list-inside space-y-1 text-slate-700 bg-white p-3 rounded border border-slate-200/80 leading-relaxed font-sans">
+                          {selectedSub.questionnaireData.mattersForDiscussionList
+                            .filter((s: string) => s && s.trim())
+                            .map((item: string, idx: number) => (
+                              <li key={idx} className="pl-1">{item}</li>
+                            ))}
+                        </ol>
+                      ) : (
+                        <p className="text-slate-700 italic bg-white p-3 rounded border border-slate-200/80 leading-relaxed">
+                          &ldquo;{selectedSub.questionnaireData.mattersForDiscussion}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  )}
               </div>
             ) : (
               <div className="p-4 rounded-xl bg-slate-50 text-slate-500 text-center text-xs">
@@ -2790,11 +2794,10 @@ function SubmissionsContent() {
                     type="button"
                     onClick={() => handlePutAsDraft(selectedSub)}
                     disabled={isRevertingToDraft}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border transition-all ${
-                      selectedSub.editRequested
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border transition-all ${selectedSub.editRequested
                         ? "text-amber-950 bg-amber-200 hover:bg-amber-300 border-amber-400 font-extrabold"
                         : "text-amber-900 bg-amber-50 hover:bg-amber-100 border-amber-300"
-                    }`}
+                      }`}
                     title="Revert to Draft so contractor can edit"
                   >
                     <RotateCcw className="w-4 h-4 text-amber-700" />
@@ -2813,8 +2816,8 @@ function SubmissionsContent() {
                       {isConsultantSubmission(selectedSub)
                         ? "Open Consultant Form"
                         : isSupplierSubmission(selectedSub)
-                        ? "Open Supplier Form"
-                        : "Open Contractor Form"}{" "}
+                          ? "Open Supplier Form"
+                          : "Open Contractor Form"}{" "}
                       &rarr;
                     </span>
                   </a>
@@ -2942,8 +2945,8 @@ function SubmissionsContent() {
                   {isConsultantSubmission(subToEdit)
                     ? "Form 03 • Consultant"
                     : isSupplierSubmission(subToEdit)
-                    ? "Form 02 • Supplier"
-                    : "Public Form 1"}
+                      ? "Form 02 • Supplier"
+                      : "Public Form 1"}
                 </span>
               </div>
             </div>

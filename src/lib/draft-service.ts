@@ -901,6 +901,25 @@ export async function saveOrUpdateDraft(
   };
 }
 
+export async function issueDraftResumeTokenForSubmission(
+  submissionId: string,
+  contractorId: string
+): Promise<string> {
+  await connectToDatabase();
+  const raw = generateResumeToken();
+  const tokenHash = hashResumeToken(raw);
+  await DraftToken.create({
+    tokenHash,
+    contractor: contractorId,
+    submission: submissionId,
+    expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    isRevoked: false,
+    lastAccessedAt: new Date(),
+    ipAddress: "draft-reminder-email",
+  });
+  return raw;
+}
+
 /**
  * Retrieve draft data using a secure plain-text resume token OR (when authorized via Admin session or OTP verification) an official Reference Number, Email, or ICTAD Registration Number.
  * If a submission has been reverted to "Draft" by an administrator, this automatically restores/issues an active resume token for authorized callers.
@@ -1342,11 +1361,15 @@ export async function submitFinalDeclaration(
   draftTokenDoc.isRevoked = true;
   draftTokenDoc.revokedAt = submittedAt;
 
-  // Parallelize all 3 MongoDB document writes concurrently for sub-second execution
+  // Parallelize all 3 MongoDB document writes + revoke any sibling reminder tokens for this submission
   await Promise.all([
     submission.save(),
     contractor.save(),
     draftTokenDoc.save(),
+    DraftToken.updateMany(
+      { submission: submission._id, _id: { $ne: draftTokenDoc._id }, isRevoked: false },
+      { $set: { isRevoked: true, revokedAt: submittedAt } }
+    ),
   ]);
 
   // Clean up any remaining draft submissions with this same email to prevent duplicates in admin account

@@ -19,6 +19,7 @@ import {
   ExternalLink,
   X,
   ChevronRight,
+  Clock,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -44,6 +45,12 @@ export const navItems = [
     href: "/submissions",
     icon: FileCheck2,
     badge: null,
+  },
+  {
+    name: "Newly Filled List",
+    href: "/recent-registrations",
+    icon: Clock,
+    badge: "Time",
   },
   {
     name: "Supplier Submissions",

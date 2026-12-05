@@ -202,9 +202,15 @@ export async function clearStoredGmailCredentials(updatedBy: string = "Admin"): 
   await SystemSetting.deleteOne({ key: "GMAIL_OAUTH_CONFIG" });
 }
 
+export interface EmailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType?: string;
+}
+
 /**
- * Creates an RFC 2822 / RFC 2047 compliant multipart/alternative MIME message
- * and returns it base64url-encoded for the Gmail API.
+ * Creates an RFC 2822 / RFC 2047 compliant multipart MIME message (multipart/alternative,
+ * or multipart/mixed when file attachments are provided) and returns it base64url-encoded for the Gmail API.
  */
 export function createRawEmailMessage(params: {
   to: string;
@@ -212,33 +218,73 @@ export function createRawEmailMessage(params: {
   subject: string;
   text: string;
   html: string;
+  attachments?: EmailAttachment[];
 }): string {
-  const boundary = `__rda_boundary_${Date.now().toString(16)}_${Math.random().toString(16).slice(2)}__`;
+  const randSuffix = `${Date.now().toString(16)}_${Math.random().toString(16).slice(2)}`;
+  const altBoundary = `__rda_alt_${randSuffix}__`;
+  const mixedBoundary = `__rda_mix_${randSuffix}__`;
 
   // RFC 2047 Base64 Subject Encoding to preserve UTF-8 characters cleanly
   const encodedSubject = `=?UTF-8?B?${Buffer.from(params.subject, "utf-8").toString("base64")}?=`;
 
-  const lines = [
-    `From: ${params.from}`,
-    `To: ${params.to.trim()}`,
-    `Subject: ${encodedSubject}`,
-    `MIME-Version: 1.0`,
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    ``,
-    `--${boundary}`,
+  const hasAttachments = Array.isArray(params.attachments) && params.attachments.length > 0;
+
+  const alternativeBodyLines = [
+    `--${altBoundary}`,
     `Content-Type: text/plain; charset=UTF-8`,
     `Content-Transfer-Encoding: 8bit`,
     ``,
     params.text,
     ``,
-    `--${boundary}`,
+    `--${altBoundary}`,
     `Content-Type: text/html; charset=UTF-8`,
     `Content-Transfer-Encoding: 8bit`,
     ``,
     params.html,
     ``,
-    `--${boundary}--`,
+    `--${altBoundary}--`,
   ];
+
+  const lines: string[] = hasAttachments
+    ? [
+        `From: ${params.from}`,
+        `To: ${params.to.trim()}`,
+        `Subject: ${encodedSubject}`,
+        `MIME-Version: 1.0`,
+        `Content-Type: multipart/mixed; boundary="${mixedBoundary}"`,
+        ``,
+        `--${mixedBoundary}`,
+        `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+        ``,
+        ...alternativeBodyLines,
+      ]
+    : [
+        `From: ${params.from}`,
+        `To: ${params.to.trim()}`,
+        `Subject: ${encodedSubject}`,
+        `MIME-Version: 1.0`,
+        `Content-Type: multipart/alternative; boundary="${altBoundary}"`,
+        ``,
+        ...alternativeBodyLines,
+      ];
+
+  if (hasAttachments) {
+    for (const att of params.attachments!) {
+      const safeName = att.filename.replace(/["\r\n]/g, "_");
+      const mimeType = att.contentType || "application/pdf";
+      const base64Body = att.content.toString("base64").match(/.{1,76}/g)?.join("\r\n") || "";
+      lines.push(
+        ``,
+        `--${mixedBoundary}`,
+        `Content-Type: ${mimeType}; name="${safeName}"`,
+        `Content-Disposition: attachment; filename="${safeName}"`,
+        `Content-Transfer-Encoding: base64`,
+        ``,
+        base64Body
+      );
+    }
+    lines.push(``, `--${mixedBoundary}--`);
+  }
 
   const rawMessage = lines.join("\r\n");
 
@@ -259,6 +305,7 @@ export async function sendEmailViaGmailApi(params: {
   text: string;
   html: string;
   customFrom?: string;
+  attachments?: EmailAttachment[];
 }): Promise<{
   success: boolean;
   messageId?: string;
@@ -297,6 +344,7 @@ export async function sendEmailViaGmailApi(params: {
       subject: params.subject,
       text: params.text,
       html: params.html,
+      attachments: params.attachments,
     });
 
     const gmail = google.gmail({ version: "v1", auth: oauth2Client });

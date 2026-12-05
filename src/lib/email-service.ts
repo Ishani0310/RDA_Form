@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 import nodemailer from "nodemailer";
-import { sendEmailViaGmailApi, getStoredGmailCredentials } from "@/lib/gmail-oauth";
+import { sendEmailViaGmailApi, getStoredGmailCredentials, EmailAttachment } from "@/lib/gmail-oauth";
 import {
   REGISTRATION_DEADLINE_LONG,
   WORKSHOP_VENUE_MAP_URL,
@@ -1100,8 +1100,9 @@ async function dispatchEmailMessage(params: {
   subject: string;
   text: string;
   html: string;
+  attachments?: EmailAttachment[];
 }): Promise<SendEmailResult> {
-  const { provider, to, actualRecipient, fromAddress, subject, text, html } = params;
+  const { provider, to, actualRecipient, fromAddress, subject, text, html, attachments } = params;
 
   // PROVIDER 1: GMAIL API (OAuth 2.0)
   if (provider === "gmail") {
@@ -1111,6 +1112,7 @@ async function dispatchEmailMessage(params: {
         subject,
         text,
         html,
+        attachments,
       });
 
       return {
@@ -1145,6 +1147,15 @@ async function dispatchEmailMessage(params: {
           subject,
           text,
           html,
+          ...(attachments && attachments.length > 0
+            ? {
+                attachments: attachments.map((att) => ({
+                  filename: att.filename,
+                  content: att.content,
+                  contentType: att.contentType || "application/pdf",
+                })),
+              }
+            : {}),
         });
 
         if (error) {
@@ -1193,6 +1204,15 @@ async function dispatchEmailMessage(params: {
           subject,
           text,
           html,
+          ...(attachments && attachments.length > 0
+            ? {
+                attachments: attachments.map((att) => ({
+                  filename: att.filename,
+                  content: att.content,
+                  contentType: att.contentType || "application/pdf",
+                })),
+              }
+            : {}),
         });
 
         console.log(`[EmailService - SMTP] Email sent successfully to ${actualRecipient}. MessageId: ${info.messageId}`);
@@ -1331,12 +1351,13 @@ export interface DraftDeadlineReminderParams {
   businessName: string;
   portalUrl: string;
   formLabel?: string;
+  attachments?: EmailAttachment[];
 }
 
 export async function sendDraftDeadlineReminderEmail(
   params: DraftDeadlineReminderParams
 ): Promise<SendEmailResult> {
-  const { to, reference, businessName, portalUrl, formLabel } = params;
+  const { to, reference, businessName, portalUrl, formLabel, attachments } = params;
 
   if (!to || !to.trim()) {
     return {
@@ -1365,16 +1386,17 @@ export async function sendDraftDeadlineReminderEmail(
   const effectiveFormLabel = (formLabel || "Early Market Engagement Workshop Registration").trim();
 
   const subject = isRoutedToTestAccount
-    ? `Action Required: Complete Your RDA-ICDP Workshop Registration Before Tomorrow (Sunday) 11.00 AM [Test Mode - For: ${to.trim()}]`
-    : "Action Required: Complete Your RDA-ICDP Workshop Registration Before Tomorrow (Sunday) 11.00 AM";
+    ? `Official Notice: Final Reminder to Complete Pending Workshop Registration — Closing 06 December 2026 at 11.00 AM (RDA / ICDP) [Test Mode - For: ${to.trim()}]`
+    : "Official Notice: Final Reminder to Complete Pending Workshop Registration — Closing 06 December 2026 at 11.00 AM (RDA / ICDP)";
 
   const text = [
-    "Road Development Authority (RDA) - Sri Lanka",
+    "GOVERNMENT OF SRI LANKA",
     "Ministry of Transport, Highways and Urban Development",
+    "Road Development Authority (RDA)",
     "Inclusive Connectivity and Development Project (ICDP)",
     "",
     "=======================================================",
-    "FINAL REMINDER: COMPLETE YOUR DRAFT REGISTRATION",
+    "OFFICIAL NOTICE — FINAL REMINDER FOR PENDING REGISTRATION",
     "=======================================================",
     "",
     ...(isRoutedToTestAccount
@@ -1388,27 +1410,31 @@ export async function sendDraftDeadlineReminderEmail(
       : []),
     `Dear ${effectiveOrgName},`,
     "",
-    `Our records show that you have started a Draft Registration (Reference: ${reference}) for the Early Market Engagement Workshop (${effectiveFormLabel}), which is not yet finalized/submitted.`,
+    `Our records indicate that your organization has initiated an online draft registration (Reference No.: ${reference}) for the Early Market Engagement Workshop, which currently remains incomplete and has not yet been formally submitted.`,
     "",
-    `Please note that online registration will officially close on ${REGISTRATION_DEADLINE_LONG} (Sri Lanka Time). After 11.00 AM, all registration forms will close automatically and pending drafts will no longer be able to be submitted online.`,
+    "Kindly be informed that the online registration portal will officially close on Sunday, 06 December 2026 at 11.00 AM (Sri Lanka Standard Time). After 11.00 AM on Sunday, 06 December 2026, all registration forms will close automatically, and pending draft applications will no longer be accepted online.",
     "",
-    "KEY SUMMARY:",
+    "Organizations wishing to participate are kindly requested to complete and submit their registration prior to the above deadline using your organization's dedicated draft continuation link below:",
+    portalUrl,
+    "",
+    "Please find attached a PDF copy of the draft details recorded under your organization's application to date. Please note that the continuation link above is unique to your organization's draft application and should not be shared with third parties.",
+    "",
+    "REGISTRATION & WORKSHOP PARTICULARS:",
     "-------------------------------------------------------",
     `• Draft Reference Number: ${reference}`,
-    `• Registration Closing Deadline: ${REGISTRATION_DEADLINE_LONG}`,
+    `• Applicable Portal: ${effectiveFormLabel}`,
+    `• Registration Closing Time: ${REGISTRATION_DEADLINE_LONG} (Sri Lanka Standard Time)`,
     "• Workshop Date & Time: Monday, 07 December 2026 at 8.30 AM",
     `• Workshop Venue: ${WORKSHOP_VENUE_NAME} (${WORKSHOP_VENUE_MAP_URL})`,
     "",
-    "NEXT STEP:",
-    `Please complete and submit your registration before Sunday, 06 December 2026 at 11.00 AM using the portal link below:`,
-    portalUrl,
+    "Yours faithfully,",
+    "Inclusive Connectivity and Development Project (ICDP)",
+    "Road Development Authority (RDA) — Sri Lanka",
     "",
-    `(If returning from another device on Form 01, click "Find My Registration" and verify using your email address or reference number ${reference}.)`,
-    "",
-    "INQUIRIES:",
-    "• General: 011 286 5766",
-    "• Inquiries: 070 697 0408 (Thilina Tharinda)",
-    "• Email: icdprda@gmail.com",
+    "OFFICIAL INQUIRIES:",
+    "• General Telephone: 011 286 5766",
+    "• Coordination Desk: 070 697 0408 (Thilina Tharinda)",
+    "• Official Email: icdprda@gmail.com",
   ].join("\n");
 
   const html = `
@@ -1416,14 +1442,15 @@ export async function sendDraftDeadlineReminderEmail(
 <html lang="en">
 <head><meta charset="utf-8" /></head>
 <body style="font-family: 'Segoe UI', Arial, sans-serif; background:#f8fafc; margin:0; padding:24px; color:#0f172a;">
-  <div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:16px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.06);">
+  <div style="max-width:620px; margin:0 auto; background:#ffffff; border:1px solid #cbd5e1; border-radius:14px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.06);">
     <div style="background:#0b1f3a; padding:24px 28px; border-bottom:4px solid #f59e0b; color:#ffffff;">
-      <div style="font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:#fcd34d; font-weight:700;">Road Development Authority (RDA) &bull; Sri Lanka</div>
-      <div style="font-size:12px; color:#cbd5e1; margin-top:2px;">Ministry of Transport, Highways and Urban Development &bull; ICDP</div>
-      <div style="font-size:20px; font-weight:800; margin-top:10px; line-height:1.3;">Final Reminder: Complete Your Draft Registration</div>
+      <div style="font-size:10.5px; text-transform:uppercase; letter-spacing:1.4px; color:#fcd34d; font-weight:700;">Government of Sri Lanka</div>
+      <div style="font-size:12px; color:#e2e8f0; margin-top:4px;">Ministry of Transport, Highways and Urban Development</div>
+      <div style="font-size:13px; color:#ffffff; font-weight:700; margin-top:2px;">Road Development Authority (RDA) &bull; Inclusive Connectivity and Development Project (ICDP)</div>
+      <div style="font-size:16.5px; font-weight:800; margin-top:14px; padding-top:12px; border-top:1px solid rgba(255,255,255,0.16); letter-spacing:0.4px; line-height:1.35; text-transform:uppercase;">OFFICIAL NOTICE &mdash; FINAL REMINDER FOR PENDING REGISTRATION</div>
     </div>
 
-    <div style="padding:26px 28px; font-size:14px; line-height:1.65; color:#334155;">
+    <div style="padding:26px 28px; font-size:14px; line-height:1.7; color:#1e293b;">
       ${
         isRoutedToTestAccount
           ? `<div style="background:#fffbeb; border:1px solid #f59e0b; border-radius:10px; padding:12px 14px; margin-bottom:18px; font-size:12px; color:#92400e;"><strong>Resend Test Mode Notice:</strong> Sent to <code>${escapeHtml(actualRecipient)}</code> because <code>onboarding@resend.dev</code> is active. Intended recipient: <strong>${escapeHtml(to.trim())}</strong>.</div>`
@@ -1433,58 +1460,73 @@ export async function sendDraftDeadlineReminderEmail(
       <p style="margin:0 0 14px;">Dear <strong style="color:#0f172a;">${escapeHtml(effectiveOrgName)}</strong>,</p>
 
       <p style="margin:0 0 14px;">
-        Our records show that you have started a <strong>Draft Registration</strong> (Reference:
+        Our records indicate that your organization has initiated an online draft registration (Reference No.:
         <strong style="font-family:monospace; color:#1e3a8a; background:#eff6ff; padding:2px 6px; border-radius:4px;">${escapeHtml(reference)}</strong>)
-        for the <strong>Early Market Engagement Workshop</strong> (${escapeHtml(effectiveFormLabel)}), which has <strong>not yet been finalized/submitted</strong>.
+        for the <strong>Early Market Engagement Workshop</strong>, which currently remains incomplete and has not yet been formally submitted.
       </p>
 
-      <div style="background:#fff1f2; border:1px solid #fecdd3; border-left:4px solid #e11d48; border-radius:10px; padding:14px 16px; margin:18px 0; color:#881337; font-size:13px;">
-        <strong>Important Closing Notice:</strong> Online registration will officially close on <strong>${escapeHtml(REGISTRATION_DEADLINE_LONG)}</strong> (Sri Lanka Time). After 11.00 AM, all registration forms will close automatically and pending drafts can no longer be submitted online.
+      <div style="background:#fff1f2; border:1px solid #fecdd3; border-left:4px solid #be123c; border-radius:8px; padding:14px 16px; margin:18px 0; color:#881337; font-size:13.5px;">
+        Kindly be informed that the online registration portal will officially close on <strong>Sunday, 06 December 2026 at 11.00 AM (Sri Lanka Standard Time)</strong>. After 11.00 AM on Sunday, 06 December 2026, all registration forms will close automatically, and pending draft applications will no longer be accepted online.
       </div>
 
-      <table style="width:100%; border-collapse:collapse; margin:18px 0; font-size:12.5px; background:#f8fafc; border-radius:12px; border:1px solid #e2e8f0; overflow:hidden;">
+      <p style="margin:0 0 16px;">
+        Organizations wishing to participate are kindly requested to complete and submit their registration prior to the above deadline using your organization&apos;s dedicated draft continuation link below. A PDF copy of your saved draft summary is also attached for your reference.
+      </p>
+
+      <div style="text-align:center; margin:20px 0 22px;">
+        <a href="${escapeHtml(portalUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; background:#0b1f3a; color:#ffffff; text-decoration:none; font-weight:700; font-size:13.5px; padding:13px 28px; border-radius:8px;">
+          Open &amp; Complete Your Draft Registration
+        </a>
+      </div>
+
+      <table style="width:100%; border-collapse:collapse; margin:18px 0; font-size:12.5px; background:#f8fafc; border-radius:10px; border:1px solid #cbd5e1; overflow:hidden;">
         <tbody>
           <tr style="border-bottom:1px solid #e2e8f0;">
-            <td style="padding:10px 14px; color:#64748b; width:40%; font-weight:600;">Draft Reference No:</td>
+            <td style="padding:10px 14px; color:#475569; width:40%; font-weight:600;">Draft Reference Number:</td>
             <td style="padding:10px 14px; color:#0f172a; font-weight:800; font-family:monospace;">${escapeHtml(reference)}</td>
           </tr>
           <tr style="border-bottom:1px solid #e2e8f0;">
-            <td style="padding:10px 14px; color:#64748b; font-weight:600;">Closing Deadline:</td>
-            <td style="padding:10px 14px; color:#be123c; font-weight:800;">${escapeHtml(REGISTRATION_DEADLINE_LONG)}</td>
+            <td style="padding:10px 14px; color:#475569; font-weight:600;">Applicable Portal:</td>
+            <td style="padding:10px 14px; color:#0f172a; font-weight:600;">${escapeHtml(effectiveFormLabel)}</td>
           </tr>
           <tr style="border-bottom:1px solid #e2e8f0;">
-            <td style="padding:10px 14px; color:#64748b; font-weight:600;">Workshop Date &amp; Time:</td>
+            <td style="padding:10px 14px; color:#475569; font-weight:600;">Registration Closing Time:</td>
+            <td style="padding:10px 14px; color:#be123c; font-weight:800;">${escapeHtml(REGISTRATION_DEADLINE_LONG)} (Sri Lanka Standard Time)</td>
+          </tr>
+          <tr style="border-bottom:1px solid #e2e8f0;">
+            <td style="padding:10px 14px; color:#475569; font-weight:600;">Workshop Date &amp; Time:</td>
             <td style="padding:10px 14px; color:#0f172a; font-weight:700;">Monday, 07 December 2026 at 8.30 AM</td>
           </tr>
           <tr>
-            <td style="padding:10px 14px; color:#64748b; font-weight:600;">Workshop Venue:</td>
+            <td style="padding:10px 14px; color:#475569; font-weight:600;">Workshop Venue:</td>
             <td style="padding:10px 14px; color:#0f172a; font-weight:600;">
-              <a href="${escapeHtml(WORKSHOP_VENUE_MAP_URL)}" target="_blank" rel="noopener noreferrer" style="color:#047857; font-weight:700; text-decoration:underline;">${escapeHtml(WORKSHOP_VENUE_NAME)} (View on Google Maps)</a>
+              <a href="${escapeHtml(WORKSHOP_VENUE_MAP_URL)}" target="_blank" rel="noopener noreferrer" style="color:#047857; font-weight:700; text-decoration:underline;">${escapeHtml(WORKSHOP_VENUE_NAME)} &mdash; View Location Map</a>
             </td>
           </tr>
         </tbody>
       </table>
 
-      <div style="text-align:center; margin:24px 0 18px;">
-        <a href="${escapeHtml(portalUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block; background:#0b1f3a; color:#ffffff; text-decoration:none; font-weight:700; font-size:14px; padding:13px 26px; border-radius:10px;">
-          Complete My Registration Now
-        </a>
-      </div>
-
-      <p style="margin:0 0 16px; font-size:12px; color:#64748b; text-align:center;">
-        If returning from another device on Form 01, click <strong>Find My Registration</strong> and verify using your email address or reference number <strong>${escapeHtml(reference)}</strong>.
+      <p style="margin:0 0 18px; font-size:12px; color:#475569;">
+        <strong>Confidentiality Notice:</strong> The continuation link above and attached PDF apply strictly to your organization&apos;s pending draft (Reference No.: <strong>${escapeHtml(reference)}</strong>). Please do not forward this email or link to third parties.
       </p>
 
-      <div style="border-top:1px solid #e2e8f0; padding-top:14px; font-size:12px; color:#475569;">
-        <strong>Inquiries:</strong><br />
-        General: <a href="tel:0112865766" style="color:#1e3a8a; font-weight:600;">011 286 5766</a> &bull;
-        Inquiries: <a href="tel:0706970408" style="color:#1e3a8a; font-weight:600;">070 697 0408</a> (Thilina Tharinda) &bull;
-        Email: <a href="mailto:icdprda@gmail.com" style="color:#1e3a8a; font-weight:600;">icdprda@gmail.com</a>
+      <div style="border-top:1px solid #e2e8f0; padding-top:16px; font-size:12.5px; color:#1e293b;">
+        <p style="margin:0 0 6px;">Yours faithfully,</p>
+        <p style="margin:0 0 12px; font-weight:700; color:#0b1f3a;">
+          Inclusive Connectivity and Development Project (ICDP)<br />
+          Road Development Authority (RDA) &mdash; Sri Lanka
+        </p>
+        <div style="font-size:12px; color:#475569;">
+          <strong>Official Inquiries:</strong><br />
+          General Telephone: <a href="tel:0112865766" style="color:#1e3a8a; font-weight:600;">011 286 5766</a> &bull;
+          Coordination Desk: <a href="tel:0706970408" style="color:#1e3a8a; font-weight:600;">070 697 0408</a> (Thilina Tharinda) &bull;
+          Email: <a href="mailto:icdprda@gmail.com" style="color:#1e3a8a; font-weight:600;">icdprda@gmail.com</a>
+        </div>
       </div>
     </div>
 
     <div style="background:#f8fafc; padding:14px 28px; border-top:1px solid #e2e8f0; font-size:11px; color:#64748b; text-align:center;">
-      Road Development Authority &bull; Inclusive Connectivity and Development Project (ICDP)
+      Government of Sri Lanka &bull; Ministry of Transport, Highways and Urban Development &bull; Road Development Authority (RDA)
     </div>
   </div>
 </body>
@@ -1502,5 +1544,6 @@ export async function sendDraftDeadlineReminderEmail(
     subject,
     text,
     html,
+    attachments,
   });
 }

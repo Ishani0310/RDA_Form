@@ -27,6 +27,16 @@ interface DraftRecipientItem {
   updatedAt: string;
 }
 
+interface ExcludedDraftItem {
+  id: string;
+  reference: string;
+  organizationName: string;
+  formLabel: string;
+  phone: string;
+  rawEmail: string;
+  reason: "missing_or_invalid_email" | "duplicate_email";
+}
+
 interface DraftReminderSummary {
   provider: "gmail" | "resend" | "smtp" | "simulated";
   isResendTestMode: boolean;
@@ -41,6 +51,7 @@ interface DraftReminderSummary {
     duplicateEmailCount: number;
   };
   recipients: DraftRecipientItem[];
+  excludedDrafts?: ExcludedDraftItem[];
 }
 
 interface SendResponseResult {
@@ -78,6 +89,7 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
   const [summary, setSummary] = useState<DraftReminderSummary | null>(null);
   const [includeAlreadyReminded, setIncludeAlreadyReminded] = useState(false);
   const [showMessagePreview, setShowMessagePreview] = useState(false);
+  const [showExcluded, setShowExcluded] = useState(false);
   const [confirmReady, setConfirmReady] = useState(false);
   const [sendResult, setSendResult] = useState<SendResponseResult | null>(null);
 
@@ -273,13 +285,65 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
               </div>
 
               {(summary.stats.missingEmailCount > 0 || summary.stats.duplicateEmailCount > 0) && (
-                <p className="text-[11px] text-slate-500">
-                  Excluded automatically: {summary.stats.missingEmailCount} draft(s) without a valid email address
-                  {summary.stats.duplicateEmailCount > 0
-                    ? `, ${summary.stats.duplicateEmailCount} duplicate email draft(s)`
-                    : ""}
-                  .
-                </p>
+                <div className="border border-amber-200 bg-amber-50/50 rounded-xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowExcluded((prev) => !prev)}
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-left text-[11.5px] font-semibold text-amber-950 hover:bg-amber-50 cursor-pointer"
+                  >
+                    <span>
+                      Excluded automatically ({summary.stats.missingEmailCount + summary.stats.duplicateEmailCount}):{" "}
+                      {summary.stats.missingEmailCount} without valid email
+                      {summary.stats.duplicateEmailCount > 0
+                        ? `, ${summary.stats.duplicateEmailCount} duplicate email`
+                        : ""}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-800 shrink-0">
+                      <span>{showExcluded ? "Hide" : "View Details"}</span>
+                      {showExcluded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </span>
+                  </button>
+
+                  {showExcluded && summary.excludedDrafts && summary.excludedDrafts.length > 0 && (
+                    <div className="border-t border-amber-200 bg-white max-h-48 overflow-y-auto">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
+                          <tr>
+                            <th className="px-3 py-1.5 font-bold">Organization</th>
+                            <th className="px-3 py-1.5 font-bold">Reference</th>
+                            <th className="px-3 py-1.5 font-bold">Phone</th>
+                            <th className="px-3 py-1.5 font-bold">Stored Email</th>
+                            <th className="px-3 py-1.5 font-bold">Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {summary.excludedDrafts.map((ex) => (
+                            <tr key={ex.id}>
+                              <td className="px-3 py-1.5 font-semibold text-slate-800">
+                                <div>{ex.organizationName}</div>
+                                <div className="text-[10px] text-slate-400">{ex.formLabel}</div>
+                              </td>
+                              <td className="px-3 py-1.5 font-mono text-blue-900">{ex.reference}</td>
+                              <td className="px-3 py-1.5 font-mono text-slate-700">{ex.phone}</td>
+                              <td className="px-3 py-1.5 font-mono text-slate-500">{ex.rawEmail}</td>
+                              <td className="px-3 py-1.5">
+                                {ex.reason === "duplicate_email" ? (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+                                    Duplicate Email
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                                    No / Invalid Email
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Dispatch Result Banner */}
@@ -320,19 +384,47 @@ export function DraftReminderModal({ isOpen, onClose, onSent }: DraftReminderMod
                   {showMessagePreview ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 </button>
                 {showMessagePreview && (
-                  <div className="p-3.5 bg-white border-t border-slate-200 space-y-2 text-[11.5px] text-slate-700 leading-relaxed">
+                  <div className="p-3.5 bg-white border-t border-slate-200 space-y-2.5 text-[11.5px] text-slate-700 leading-relaxed">
                     <div>
                       <strong className="text-slate-900">Subject:</strong>{" "}
-                      Action Required: Complete Your RDA-ICDP Workshop Registration Before Tomorrow (Sunday) 11.00 AM
+                      Official Notice: Final Reminder to Complete Pending Workshop Registration &mdash; Closing 06 December 2026 at 11.00 AM (RDA / ICDP)
                     </div>
-                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-1.5">
+                    <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-2.5">
+                      <div className="text-[10.5px] font-bold text-slate-600 uppercase tracking-wide border-b border-slate-200 pb-2">
+                        Government of Sri Lanka<br />
+                        Ministry of Transport, Highways and Urban Development<br />
+                        Road Development Authority (RDA) &bull; Inclusive Connectivity and Development Project (ICDP)
+                      </div>
+                      <div className="font-extrabold text-slate-900">
+                        OFFICIAL NOTICE &mdash; FINAL REMINDER FOR PENDING REGISTRATION
+                      </div>
                       <p>Dear <strong>{"{Organization Name}"}</strong>,</p>
                       <p>
-                        Our records show that you have started a Draft Registration (Reference: <code>{"{Reference Number}"}</code>) which is not yet finalized/submitted.
+                        Our records indicate that your organization has initiated an online draft registration (Reference No.: <code>{"{Reference Number}"}</code>) for the <strong>Early Market Engagement Workshop</strong>, which currently remains incomplete and has not yet been formally submitted.
+                      </p>
+                      <p className="text-rose-900 bg-rose-50 border border-rose-200 rounded-md p-2.5">
+                        Kindly be informed that the online registration portal will officially close on <strong>Sunday, 06 December 2026 at 11.00 AM (Sri Lanka Standard Time)</strong>. After 11.00 AM on Sunday, 06 December 2026, all registration forms will close automatically, and pending draft applications will no longer be accepted online.
                       </p>
                       <p>
-                        Online registration will officially close on <strong>Sunday, 06 December 2026 (Before 11.00 AM)</strong>. Workshop: <strong>Monday, 07 December 2026 at 8.30 AM</strong> at <strong>Grand Monarch, Thalawathugoda</strong> (with direct Google Maps link &amp; portal link).
+                        Organizations wishing to participate are kindly requested to complete and submit their registration prior to the above deadline using your organization&apos;s dedicated draft continuation link (<em>&ldquo;Open &amp; Complete Your Draft Registration&rdquo;</em>). A PDF copy of your saved draft summary (<code>{"{Reference}"}_Draft_Form.pdf</code>) is also attached for your reference.
                       </p>
+                      <div className="bg-white rounded border border-slate-200 p-2.5 text-[11px] space-y-0.5">
+                        <div><strong>Draft Reference Number:</strong> {"{Reference Number}"}</div>
+                        <div><strong>Applicable Portal:</strong> {"{Form Name}"}</div>
+                        <div><strong>Registration Closing Time:</strong> Sunday, 06 December 2026 (Before 11.00 AM Sri Lanka Standard Time)</div>
+                        <div><strong>Workshop Date &amp; Time:</strong> Monday, 07 December 2026 at 8.30 AM</div>
+                        <div><strong>Workshop Venue:</strong> Grand Monarch, Thalawathugoda (with Google Maps location link)</div>
+                      </div>
+                      <div className="pt-1 border-t border-slate-200">
+                        <p className="m-0">Yours faithfully,</p>
+                        <p className="font-bold text-slate-900 m-0">
+                          Inclusive Connectivity and Development Project (ICDP)<br />
+                          Road Development Authority (RDA) &mdash; Sri Lanka
+                        </p>
+                        <p className="text-[10.5px] text-slate-500 mt-1 m-0">
+                          Official Inquiries: 011 286 5766 &bull; 070 697 0408 (Thilina Tharinda) &bull; icdprda@gmail.com
+                        </p>
+                      </div>
                     </div>
                   </div>
                 )}

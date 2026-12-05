@@ -7,6 +7,8 @@ import {
   resolveEmailProvider,
   sendDraftDeadlineReminderEmail,
 } from "@/lib/email-service";
+import { issueDraftResumeTokenForSubmission } from "@/lib/draft-service";
+import { generateDraftFormPdfBuffer } from "@/lib/draft-pdf";
 import { recordActivityLog } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limiter";
 import {
@@ -24,10 +26,12 @@ const PLACEHOLDER_EMAILS = new Set([
 
 interface ResolvedDraftRecipient {
   id: string;
+  contractorId: string;
   reference: string;
   organizationName: string;
   email: string;
   formLabel: string;
+  formPath: string;
   portalUrl: string;
   remindedAt: string | null;
   reminderProvider: string | null;
@@ -50,15 +54,30 @@ function getBaseUrl(request: NextRequest): string {
   return `${protocol}://${host}`;
 }
 
-function extractDraftEmail(q: Record<string, any>, contractor: Record<string, any>): string {
-  const candidates = [
+interface ExcludedDraftItem {
+  id: string;
+  reference: string;
+  organizationName: string;
+  formLabel: string;
+  phone: string;
+  rawEmail: string;
+  reason: "missing_or_invalid_email" | "duplicate_email";
+}
+
+function getCandidateEmailValues(q: Record<string, any>, contractor: Record<string, any>): unknown[] {
+  return [
     q?.email,
     q?.participant1?.email,
+    q?.participant2?.email,
     q?.supplierDetails?.officialEmail,
+    q?.contactEmail,
+    q?.officialEmail,
     contractor?.contactOfficer?.email,
   ];
+}
 
-  for (const candidate of candidates) {
+function extractDraftEmail(q: Record<string, any>, contractor: Record<string, any>): string {
+  for (const candidate of getCandidateEmailValues(q, contractor)) {
     if (typeof candidate !== "string") continue;
     const cleaned = candidate.trim().toLowerCase();
     if (!cleaned || PLACEHOLDER_EMAILS.has(cleaned)) continue;
@@ -70,39 +89,75 @@ function extractDraftEmail(q: Record<string, any>, contractor: Record<string, an
   return "";
 }
 
+function extractRawEmail(q: Record<string, any>, contractor: Record<string, any>): string {
+  for (const candidate of getCandidateEmailValues(q, contractor)) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return "None";
+}
+
+function extractDraftPhone(q: Record<string, any>, contractor: Record<string, any>): string {
+  const candidates = [
+    q?.contactNumber,
+    q?.participant1?.mobileNumber,
+    q?.participant2?.mobileNumber,
+    contractor?.contactOfficer?.phone,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+  return "—";
+}
+
 function resolveFormMeta(
   submission: Record<string, any>,
   q: Record<string, any>,
   baseUrl: string
-): { formLabel: string; portalUrl: string } {
+): { formLabel: string; formPath: string; portalUrl: string } {
   const formId = String(submission.formId || q.formId || "").trim().toUpperCase();
   const formSlug = String(submission.formSlug || q.formSlug || "").trim().toLowerCase();
+  const refRaw = String(submission.submissionReference || "");
+  const isForm1Ref = /^RDA-ICDP-/i.test(refRaw);
   const category = String(q.participantCategory || "").trim().toLowerCase();
 
   if (
-    formId === "RDA-CONSULTANT-Q" ||
-    formSlug === "consultant" ||
-    formSlug === "consultor" ||
-    formSlug === "form3" ||
-    formSlug === "form-3" ||
-    category === "consultant"
+    !isForm1Ref &&
+    (formId === "RDA-CONSULTANT-Q" ||
+      formSlug === "consultant" ||
+      formSlug === "consultor" ||
+      formSlug === "form3" ||
+      formSlug === "form-3" ||
+      category === "consultant" ||
+      /^Consultant-/i.test(refRaw))
   ) {
     return {
       formLabel: "Form 03 — Consultancy Firms & Specialists",
+      formPath: "/register/consultant",
       portalUrl: `${baseUrl}/register/consultant`,
     };
   }
 
-  if (formId === "RDA-SUPPLIER-Q" || formSlug === "supplier") {
+  if (!isForm1Ref && (formId === "RDA-SUPPLIER-Q" || formSlug === "supplier" || /^Supplier-/i.test(refRaw))) {
     return {
       formLabel: "Form 02 — Materials, Labour & Equipment Suppliers",
+      formPath: "/register/supplier",
       portalUrl: `${baseUrl}/register/supplier`,
     };
   }
 
-  const ref = encodeURIComponent(String(submission.submissionReference || ""));
+  const ref = encodeURIComponent(refRaw);
   return {
-    formLabel: "Form 01 — Civil Works Contractors",
+    formLabel:
+      category === "supplier"
+        ? "Form 01 — Material & Service Supplier Registration"
+        : category === "government officer"
+        ? "Form 01 — Government Stakeholder Registration"
+        : "Form 01 — Civil Works Contractors",
+    formPath: "/register",
     portalUrl: ref ? `${baseUrl}/register?ref=${ref}` : `${baseUrl}/register`,
   };
 }
@@ -121,6 +176,8 @@ async function collectDraftRecipients(request: NextRequest) {
 
   const seenEmails = new Set<string>();
   const recipients: ResolvedDraftRecipient[] = [];
+  const excludedDrafts: ExcludedDraftItem[] = [];
+  const rawDraftById = new Map<string, any>();
   let missingEmailCount = 0;
   let duplicateEmailCount = 0;
 
@@ -128,33 +185,53 @@ async function collectDraftRecipients(request: NextRequest) {
     const q = (d.questionnaireData || {}) as Record<string, any>;
     const contractor = (d.contractor || {}) as Record<string, any>;
     const email = extractDraftEmail(q, contractor);
+    const orgName = String(
+      q.organizationName ||
+        q.supplierDetails?.companyName ||
+        contractor.businessName ||
+        "Unnamed Draft"
+    ).trim();
+    const { formLabel, formPath, portalUrl } = resolveFormMeta(d, q, baseUrl);
+    const phone = extractDraftPhone(q, contractor);
 
     if (!email) {
       missingEmailCount++;
+      excludedDrafts.push({
+        id: String(d._id),
+        reference: String(d.submissionReference || ""),
+        organizationName: orgName,
+        formLabel,
+        phone,
+        rawEmail: extractRawEmail(q, contractor),
+        reason: "missing_or_invalid_email",
+      });
       continue;
     }
 
     if (seenEmails.has(email)) {
       duplicateEmailCount++;
+      excludedDrafts.push({
+        id: String(d._id),
+        reference: String(d.submissionReference || ""),
+        organizationName: orgName,
+        formLabel,
+        phone,
+        rawEmail: email,
+        reason: "duplicate_email",
+      });
       continue;
     }
     seenEmails.add(email);
-
-    const orgName = String(
-      q.organizationName ||
-        q.supplierDetails?.companyName ||
-        contractor.businessName ||
-        "Valued Registrant"
-    ).trim();
-
-    const { formLabel, portalUrl } = resolveFormMeta(d, q, baseUrl);
+    rawDraftById.set(String(d._id), d);
 
     recipients.push({
       id: String(d._id),
+      contractorId: String(contractor._id || d.contractor?._id || d.contractor || ""),
       reference: String(d.submissionReference || ""),
       organizationName: orgName,
       email,
       formLabel,
+      formPath,
       portalUrl,
       remindedAt: typeof q._deadlineReminderSentAt === "string" ? q._deadlineReminderSentAt : null,
       reminderProvider: typeof q._deadlineReminderProvider === "string" ? q._deadlineReminderProvider : null,
@@ -174,6 +251,8 @@ async function collectDraftRecipients(request: NextRequest) {
   const pendingCount = recipients.length - alreadyRemindedCount;
 
   return {
+    baseUrl,
+    rawDraftById,
     provider,
     isResendTestMode,
     registrationClosed: isRegistrationClosed(),
@@ -187,6 +266,7 @@ async function collectDraftRecipients(request: NextRequest) {
       duplicateEmailCount,
     },
     recipients,
+    excludedDrafts,
   };
 }
 
@@ -207,10 +287,11 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, message: "Unauthorized." }, { status: 401 });
     }
 
-    const summary = await collectDraftRecipients(request);
+    const { rawDraftById: _internalMap, baseUrl: _baseUrl, ...publicSummary } =
+      await collectDraftRecipients(request);
     return NextResponse.json({
       success: true,
-      ...summary,
+      ...publicSummary,
     });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : "Failed to inspect draft recipients.";
@@ -274,12 +355,45 @@ async function handleSendReminders(
 
   for (let i = 0; i < targets.length; i++) {
     const target = targets[i];
+    const draftDoc = summary.rawDraftById.get(target.id);
+
+    // Issue an isolated cryptographic token scoped strictly to THIS draft only
+    let personalPortalUrl = target.portalUrl;
+    if (target.contractorId) {
+      try {
+        const privateToken = await issueDraftResumeTokenForSubmission(target.id, target.contractorId);
+        personalPortalUrl = `${summary.baseUrl}${target.formPath}?token=${encodeURIComponent(privateToken)}`;
+      } catch (tokErr) {
+        console.error(`Failed to issue private resume token for ${target.reference}:`, tokErr);
+      }
+    }
+
+    // Generate an official PDF summary strictly containing ONLY this recipient's draft data & link
+    const safeFilename = `${(target.reference || "RDA-DRAFT").replace(/[^A-Za-z0-9_-]/g, "_")}_Draft_Form.pdf`;
+    const pdfBuffer = await generateDraftFormPdfBuffer({
+      reference: target.reference,
+      organizationName: target.organizationName,
+      formLabel: target.formLabel,
+      portalUrl: personalPortalUrl,
+      provincialOffice: draftDoc?.provincialOffice,
+      updatedAt: draftDoc?.updatedAt || target.updatedAt,
+      contractor: draftDoc?.contractor || null,
+      questionnaireData: draftDoc?.questionnaireData || null,
+    });
+
     const sendResult = await sendDraftDeadlineReminderEmail({
       to: target.email,
       reference: target.reference,
       businessName: target.organizationName,
-      portalUrl: target.portalUrl,
+      portalUrl: personalPortalUrl,
       formLabel: target.formLabel,
+      attachments: [
+        {
+          filename: safeFilename,
+          content: pdfBuffer,
+          contentType: "application/pdf",
+        },
+      ],
     });
 
     const nowIso = new Date().toISOString();

@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
     const cidaGrade = (searchParams.get("cidaGrade") || "").trim();
     const includeDrafts = searchParams.get("includeDrafts") === "true";
     const sortBy = (searchParams.get("sort") || "name_asc").trim().toLowerCase();
+    const sinceParam = (searchParams.get("since") || "").trim();
 
     const pageParam = parseInt(searchParams.get("page") || "1", 10);
     const limitParam = parseInt(searchParams.get("limit") || "10", 10);
@@ -53,12 +54,12 @@ export async function GET(request: NextRequest) {
 
     // Prevent duplicate draft records & clean up demo records
     try {
-      await deduplicateDraftSubmissions().catch(() => {});
+      await deduplicateDraftSubmissions().catch(() => { });
       await Promise.all([
         Submission.deleteMany({ isDemoRecord: true }),
         Contractor.deleteMany({ isDemoRecord: true }),
-      ]).catch(() => {});
-    } catch {}
+      ]).catch(() => { });
+    } catch { }
 
     const completedSubmissions = await Submission.find({
       status: { $in: ["Submitted", "Under_Review", "Verified", "Action_Required", "Rejected"] },
@@ -84,7 +85,7 @@ export async function GET(request: NextRequest) {
           { "questionnaireData.email": { $in: emailList } },
           { "questionnaireData.participant1.email": { $in: emailList } },
         ],
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     // Prevent duplicate draft records: If multiple drafts exist for the same company name, retain only the newest draft
@@ -120,7 +121,7 @@ export async function GET(request: NextRequest) {
           Submission.deleteMany({ _id: { $in: dupDraftSubIds } }),
           DraftToken.deleteMany({ submission: { $in: dupDraftSubIds } }),
           Contractor.deleteMany({ _id: { $in: dupContractorIds }, status: "Draft" }),
-        ]).catch(() => {});
+        ]).catch(() => { });
       }
     } catch {
       // Background draft cleanup guard
@@ -273,6 +274,19 @@ export async function GET(request: NextRequest) {
           baseConditions.push({ createdAt: dateFilter });
         }
       }
+
+      if (sinceParam) {
+        const sinceDate = new Date(sinceParam);
+        if (!isNaN(sinceDate.getTime())) {
+          baseConditions.push({
+            $or: [
+              { submittedAt: { $gte: sinceDate } },
+              { updatedAt: { $gte: sinceDate } },
+              { createdAt: { $gte: sinceDate } },
+            ],
+          });
+        }
+      }
     }
 
     // Deep Search Across Any Field Details (Organization, Contacts, Representatives, Address, Grades, Specialties, Materials, Notes, Reference)
@@ -401,7 +415,7 @@ export async function GET(request: NextRequest) {
     const totalPages = Math.ceil(totalCount / limit) || 1;
 
     const allMatchingSubmissions = await Submission.find(query)
-      .populate("contractor", "businessName registrationNumber cidaGrade province")
+      .populate("contractor", "businessName registrationNumber cidaGrade province contactOfficer")
       .populate("reviewedBy", "fullName designation")
       .sort({ updatedAt: -1, submittedAt: -1, createdAt: -1 })
       .lean();
@@ -412,25 +426,49 @@ export async function GET(request: NextRequest) {
       s.questionnaireData?.supplierDetails?.companyName ||
       "";
 
-    if (sortBy !== "latest") {
+    const getActivityTimestamp = (s: any): number => {
+      const tSub = s.submittedAt ? new Date(s.submittedAt).getTime() : 0;
+      const tUpd = s.updatedAt ? new Date(s.updatedAt).getTime() : 0;
+      const tCre = s.createdAt ? new Date(s.createdAt).getTime() : 0;
+      return Math.max(isNaN(tSub) ? 0 : tSub, isNaN(tUpd) ? 0 : tUpd, isNaN(tCre) ? 0 : tCre);
+    };
+
+    if (sortBy === "latest") {
+      allMatchingSubmissions.sort((a: any, b: any) => getActivityTimestamp(b) - getActivityTimestamp(a));
+    } else {
       allMatchingSubmissions.sort((a: any, b: any) =>
         sortBy === "name_desc"
           ? compareOrganizationNamesDesc(
-              resolveOrgName(a),
-              resolveOrgName(b),
-              a.submissionReference,
-              b.submissionReference
-            )
+            resolveOrgName(a),
+            resolveOrgName(b),
+            a.submissionReference,
+            b.submissionReference
+          )
           : compareOrganizationNamesAsc(
-              resolveOrgName(a),
-              resolveOrgName(b),
-              a.submissionReference,
-              b.submissionReference
-            )
+            resolveOrgName(a),
+            resolveOrgName(b),
+            a.submissionReference,
+            b.submissionReference
+          )
       );
     }
 
     const submissions = allMatchingSubmissions.slice(skip, skip + limit);
+
+    const formatColomboDateTime = (d?: Date | string | null): string | null => {
+      if (!d) return null;
+      const dt = new Date(d);
+      if (isNaN(dt.getTime())) return null;
+      return dt.toLocaleString("en-GB", {
+        timeZone: "Asia/Colombo",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+    };
 
     const formatted = submissions.map((s: any) => {
       const isDraft = s.status === "Draft";
@@ -440,8 +478,14 @@ export async function GET(request: NextRequest) {
         ? s.submittedAt
           ? new Date(s.submittedAt).toLocaleDateString("en-GB")
           : s.createdAt
-          ? new Date(s.createdAt).toLocaleDateString("en-GB")
-          : "Submitted"
+            ? new Date(s.createdAt).toLocaleDateString("en-GB")
+            : "Submitted"
+        : null;
+
+      const createdAtTime = formatColomboDateTime(s.createdAt) || "—";
+      const updatedAtTime = formatColomboDateTime(s.updatedAt || s.createdAt) || createdAtTime;
+      const submittedAtTime = !isDraft
+        ? formatColomboDateTime(s.submittedAt || s.createdAt) || "Submitted"
         : null;
 
       return {
@@ -462,8 +506,8 @@ export async function GET(request: NextRequest) {
           (s.formSlug === "supplier" || s.formId === "RDA-SUPPLIER-Q"
             ? "Supplier"
             : s.formSlug === "consultant" || s.formSlug === "consultor" || s.formId === "RDA-CONSULTANT-Q" || s.submissionReference?.startsWith("Consultant-")
-            ? "Consultant"
-            : s.contractor?.primarySpeciality ? "Contractor" : "General"),
+              ? "Consultant"
+              : s.contractor?.primarySpeciality ? "Contractor" : "General"),
         isViewed: Boolean(s.isViewed),
         viewedAt: s.viewedAt ? new Date(s.viewedAt).toLocaleDateString("en-GB") : null,
         viewedByName: s.viewedByName || null,
@@ -474,9 +518,31 @@ export async function GET(request: NextRequest) {
         questionnaireId: s.questionnaireId?.toString(),
         questionnaireVersion: s.questionnaireVersion || s.schemaVersion,
         questionnaireData: s.questionnaireData || null,
+        contactPerson:
+          s.questionnaireData?.participant1?.fullName ||
+          s.contractor?.contactOfficer?.name ||
+          "",
+        contactPhone:
+          s.questionnaireData?.contactNumber ||
+          s.questionnaireData?.participant1?.mobileNumber ||
+          s.contractor?.contactOfficer?.phone ||
+          "",
+        contactEmail:
+          s.questionnaireData?.email ||
+          s.questionnaireData?.participant1?.email ||
+          s.questionnaireData?.supplierDetails?.officialEmail ||
+          s.contractor?.contactOfficer?.email ||
+          "",
+        willParticipate: s.questionnaireData?.willParticipate || "",
         createdAt: createdDate,
         updatedAt: updatedDate,
         submittedAt: finalSubmissionDate,
+        createdAtTime,
+        updatedAtTime,
+        submittedAtTime,
+        createdAtIso: s.createdAt ? new Date(s.createdAt).toISOString() : null,
+        updatedAtIso: (s.updatedAt || s.createdAt) ? new Date(s.updatedAt || s.createdAt).toISOString() : null,
+        submittedAtIso: !isDraft && (s.submittedAt || s.createdAt) ? new Date(s.submittedAt || s.createdAt).toISOString() : null,
         reviewedBy: s.reviewedBy?.fullName || "Awaiting Review",
         reviewNotes: s.reviewNotes || null,
         editRequested: Boolean(s.editRequested),
@@ -754,7 +820,7 @@ export async function PUT(request: NextRequest) {
         reference: submission.submissionReference,
         status: submission.status,
       },
-    }).catch(() => {});
+    }).catch(() => { });
 
     return NextResponse.json({
       success: true,
@@ -862,7 +928,7 @@ export async function DELETE(request: NextRequest) {
           ...(contractorIdsToDelete.length > 0 ? [{ contractor: { $in: contractorIdsToDelete } }] : []),
         ],
       }),
-    ]).catch(() => {});
+    ]).catch(() => { });
 
     // 3. Delete submission permanently
     await Submission.deleteOne({ _id: submissionId });
@@ -874,7 +940,7 @@ export async function DELETE(request: NextRequest) {
         contractor: cId,
       });
       if (remainingSubs === 0) {
-        await Contractor.deleteOne({ _id: cId }).catch(() => {});
+        await Contractor.deleteOne({ _id: cId }).catch(() => { });
       }
     }
 
@@ -885,7 +951,7 @@ export async function DELETE(request: NextRequest) {
         submissionReference: subRef,
       });
       if (remainingWithRef === 0) {
-        await Contractor.deleteMany({ registrationNumber: subRef }).catch(() => {});
+        await Contractor.deleteMany({ registrationNumber: subRef }).catch(() => { });
       }
     }
 
@@ -895,7 +961,7 @@ export async function DELETE(request: NextRequest) {
         "questionnaireData.ictadRegistrationNumber": ictadReg,
       });
       if (remainingWithIctad === 0) {
-        await Contractor.deleteMany({ registrationNumber: ictadReg }).catch(() => {});
+        await Contractor.deleteMany({ registrationNumber: ictadReg }).catch(() => { });
       }
     }
 
@@ -907,7 +973,7 @@ export async function DELETE(request: NextRequest) {
       targetId: submissionId.toString(),
       description: `Submission ${subRef} was permanently deleted by ${session.fullName || "RDA Officer"}.`,
       metadata: { reference: subRef },
-    }).catch(() => {});
+    }).catch(() => { });
 
     return NextResponse.json({
       success: true,
